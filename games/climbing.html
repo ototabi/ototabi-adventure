@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Mountain Climbing</title>
+  <link rel="stylesheet" href="climbing.css">
+</head>
+<body>
+
+  <div class="climb-wrapper">
+    <!-- 上部ステータスバー -->
+    <div class="top-hud">
+      <div class="hud-item">標高: <span id="hud-height">0</span>m / 500m</div>
+      <div class="hud-item">TIME: <span id="hud-time">0.0</span>s</div>
+      <div class="hud-item best">BEST: <span id="hud-best">--</span></div>
+    </div>
+
+    <!-- メインゲームキャンバス（縦画面スクロールクライミング） -->
+    <div class="stage-frame">
+      <canvas id="climb-canvas" width="360" height="540"></canvas>
+
+      <!-- スタート・クリア・落下オーバーレイ -->
+      <div id="climb-overlay" class="climb-overlay">
+        <div class="badge-jp">頂上決戦</div>
+        <h1 id="ov-title">MOUNTAIN<br>CLIMBING</h1>
+        <p id="ov-desc">左右の岩を飛び移って<br>500mの山頂を目指そう！</p>
+        <button id="ov-btn" class="jp-btn">登り始める！</button>
+      </div>
+    </div>
+
+    <!-- iPad・PC共通の左右ジャンプ操作パネル -->
+    <div class="control-pad">
+      <button id="btn-left" class="pad-btn left-btn">↖ 左へ飛ぶ</button>
+      <button id="btn-right" class="pad-btn right-btn">右へ飛ぶ ↗</button>
+    </div>
+  </div>
+
+  <script src="climbing.js"></script>
+</body>
+</html>
