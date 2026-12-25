@@ -179,6 +179,26 @@ function playHighScoreSound() {
   customHighScoreAudio.play().catch(() => {
     // 音声ファイルが未アップロードの場合は内蔵の祝福音を鳴らす
     playFinishSound();
+    function playStartScaleSound() {
+  if (!saveData.sound) return;
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  // ド・レ・ミ・ファ・ソ・ラ・シ・ド（C5〜C6）
+  const scaleFreqs = new Array(523.25, 587.33, 659.25, 698.46, 783.99, 880.00, 987.77, 1046.50);
+  scaleFreqs.forEach((freq, idx) => {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = "triangle";
+    const t = audioCtx.currentTime + idx * 0.045;
+    osc.frequency.setValueAtTime(freq, t);
+    gain.gain.setValueAtTime(0.2, t);
+    gain.gain.exponentialRampToValueAtTime(0.01, t + 0.14);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + 0.14);
+  });
+}
+
   });
 }
 
@@ -1018,61 +1038,103 @@ function updateTimeRing() {
   ringProgress.style.strokeDashoffset = offset;
 }
 
-function beginCountdownIfNeeded() {
-  if (timerStarted) return;
-  timerStarted = true;
-  clearInterval(timerId);
-  timerId = setInterval(() => {
-    timeLeft = Math.max(0, timeLeft - 0.1);
-    updateTimeRing();
-    if (timeLeft <= 0) {
-      endGame();
-    }
-  }, 100);
+let isEnding = false;
+const fadeCurtain = document.getElementById("fade-curtain");
+const finishBadge = document.getElementById("finish-badge");
+
+function fadeTransition(callback) {
+  if (!fadeCurtain) {
+    callback();
+    return;
+  }
+  fadeCurtain.classList.add("active");
+  setTimeout(() => {
+    callback();
+    requestAnimationFrame(() => {
+      fadeCurtain.classList.remove("active");
+    });
+  }, 350);
 }
 
 function startGame() {
-  modalOverlay.classList.add("hidden");
-  clearInterval(timerId);
-  timeLeft = GAME_TIME;
-  timerStarted = false;
-  score = 0;
-  streak = 0;
-  maxCombo = 0;
-  missCount = 0;
-  level = 1;
-  gaugePoints = 0;
-  particles = new Array();
-  smokes = new Array();
-  levelUpTexts = new Array();
-  levelUpStars = new Array();
+  if (isEnding) return;
+  playStartScaleSound();
 
-  scoreEl.textContent = "0";
-  updateLevelAndGauge();
-  updateTimeRing();
-  showScreen("game");
-  resetWordDecks();
-  nextWord();
+  fadeTransition(() => {
+    modalOverlay.classList.add("hidden");
+    clearInterval(timerId);
+    timeLeft = GAME_TIME;
+    timerStarted = false;
+    isEnding = false;
+    score = 0;
+    streak = 0;
+    maxCombo = 0;
+    missCount = 0;
+    level = 1;
+    gaugePoints = 0;
+    particles = new Array();
+    smokes = new Array();
+    levelUpTexts = new Array();
+    levelUpStars = new Array();
+
+    if (finishBadge) {
+      finishBadge.classList.remove("show");
+      finishBadge.classList.add("hidden");
+    }
+    if (wordBar) wordBar.style.visibility = "visible";
+
+    scoreEl.textContent = "0";
+    updateLevelAndGauge();
+    updateTimeRing();
+    showScreen("game");
+    resetWordDecks();
+    nextWord();
+  });
 }
 
 function stopGameToTitle() {
   clearInterval(timerId);
   timerStarted = false;
-  showScreen("title");
+  isEnding = false;
+  fadeTransition(() => {
+    showScreen("title");
+  });
 }
 
-function getRankTitle(sc) {
-  let matched = RANKS.at(0).title;
+function getRankObj(sc) {
+  const exactMatch = RANKS.find(r => r.exact === sc);
+  if (exactMatch) return exactMatch;
+
+  let matched = RANKS.at(0);
   for (const r of RANKS) {
-    if (sc >= r.min) matched = r.title;
+    if (!r.exact && sc >= r.min) matched = r;
   }
   return matched;
 }
 
 function endGame() {
+  if (isEnding) return;
+  isEnding = true;
   clearInterval(timerId);
   timerStarted = false;
-  playFinishSound();
+
+  // 1. お題バーを隠して「終了です」ギザギザバッジをふわっと表示
+  if (wordBar) wordBar.style.visibility = "hidden";
+  if (finishBadge) {
+    finishBadge.classList.remove("hidden");
+    requestAnimationFrame(() => {
+      finishBadge.classList.add("show");
+    });
+  }
+
+  // 2. スコア・称号・ハイスコアの計算
+  const rankObj = getRankObj(score);
+  if (rankObj.exact) {
+    if (!saveData.specialRanks) saveData.specialRanks = new Array();
+    if (!saveData.specialRanks.includes(rankObj.id)) {
+      saveData.specialRanks.push(rankObj.id);
+    }
+  }
 
   const isNewRecord = score > saveData.highScore;
   if (isNewRecord) saveData.highScore = score;
@@ -1080,25 +1142,42 @@ function endGame() {
   saveData.totalPopped += score;
   persistData();
 
-  document.getElementById("result-high-score").textContent = saveData.highScore.toLocaleString();
-  document.getElementById("final-score").textContent = score.toLocaleString();
-  document.getElementById("result-rank").textContent = getRankTitle(score);
-  document.getElementById("result-combo-level").textContent = level;
-  document.getElementById("result-gauge-fill").style.height = gaugeFill.style.height;
+  // 3. 1.4秒後に画面全体をフェードアウトして結果画面へ切り替え
+  setTimeout(() => {
+    fadeTransition(() => {
+      if (finishBadge) {
+        finishBadge.classList.remove("show");
+        finishBadge.classList.add("hidden");
+      }
+      if (wordBar) wordBar.style.visibility = "visible";
 
-  const badge = document.getElementById("new-record-badge");
-  if (isNewRecord && score > 0) {
-    badge.classList.remove("hidden");
-    playHighScoreSound();
-    triggerHighScoreStars();
-  } else {
-    badge.classList.add("hidden");
-    playFinishSound();
-  }
+      document.getElementById("result-high-score").textContent = saveData.highScore.toLocaleString();
+      document.getElementById("final-score").textContent = score.toLocaleString();
+      document.getElementById("result-combo-level").textContent = level;
+      document.getElementById("result-gauge-fill").style.height = gaugeFill.style.height;
 
+      const resultRankEl = document.getElementById("result-rank");
+      resultRankEl.innerHTML = `
+        <img src="images/${rankObj.id}.png" class="result-rank-img" alt="${rankObj.title}" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';">
+        <span style="display:none;">${rankObj.title}</span>
+      `;
 
-  showScreen("result");
+      const badge = document.getElementById("new-record-badge");
+      if (isNewRecord && score > 0) {
+        badge.classList.remove("hidden");
+        playHighScoreSound();
+        triggerHighScoreStars();
+      } else {
+        badge.classList.add("hidden");
+        playFinishSound();
+      }
+
+      isEnding = false;
+      showScreen("result");
+    });
+  }, 1400);
 }
+
 
 // === 7. 高速タイピング＆ロールオーバー完全対応のキーボード入力判定 ===
 function getTypedChar(e) {
@@ -1189,12 +1268,13 @@ window.addEventListener("keydown", (e) => {
     }
     return;
   }
-
   if (currentScreen === "game") {
+    if (isEnding) return;
     if (e.key === "Escape") {
       stopGameToTitle();
       return;
     }
+
 
     const ch = getTypedChar(e);
     if (!ch) return;

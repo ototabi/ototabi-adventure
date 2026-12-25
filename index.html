@@ -72,6 +72,19 @@
           <span id="romaji-typed"></span><span id="romaji-untyped">kuni</span>
         </div>
       </div>
+      <!-- 終了時のギザギザバッジ（本家風） -->
+      <div id="finish-badge" class="finish-badge hidden">
+        <svg viewBox="0 0 200 200" class="burst-svg">
+          <defs>
+            <pattern id="burstStripe" width="16" height="16" patternTransform="rotate(-45)" patternUnits="userSpaceOnUse">
+              <rect width="8" height="16" fill="#7c87b8" />
+              <rect x="8" width="8" height="16" fill="#8893c4" />
+            </pattern>
+          </defs>
+          <polygon fill="url(#burstStripe)" points="100,4 114,18 134,10 142,28 164,28 164,48 184,56 178,76 194,90 182,108 194,126 178,140 184,160 164,168 164,188 142,188 134,200 114,192 100,200 86,192 66,200 58,188 36,188 36,168 16,160 22,140 6,126 18,108 6,90 22,76 16,56 36,48 36,28 58,28 66,10 86,18" />
+        </svg>
+        <span class="finish-text">終了です</span>
+      </div>
 
       <!-- 右側：召喚レベル（星）＆コンボゲージ -->
       <div class="level-panel">
@@ -180,6 +193,9 @@
           <button id="modal-close" class="menu-pill btn-gray">閉じる</button>
         </div>
       </div>
+          <!-- 画面切り替え用フェードオーバーレイ -->
+    <div id="fade-curtain" class="fade-curtain"></div>
+
     </div>
 
 
