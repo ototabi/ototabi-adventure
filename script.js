@@ -607,7 +607,7 @@ function updatePhysicsLoop(now) {
   // 2. ポップコーンの落下（重力を 2.15 → 1.35 に緩めて見やすく調整）
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles.at(i);
-    p.vy += 0.85 * dt;
+    p.vy += 0.40 * dt;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     p.rot += p.vRot * dt;
@@ -643,7 +643,7 @@ function updatePhysicsLoop(now) {
   // 4. LEVEL UP! 文字の落下（ポップコーンと同じ重力 1.35）
   for (let i = levelUpTexts.length - 1; i >= 0; i--) {
     const lt = levelUpTexts.at(i);
-    lt.vy += 0.85 * dt;
+    lt.vy += 0.40 * dt;
     lt.x += lt.vx * dt;
     lt.y += lt.vy * dt;
 
