@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Popタイピング風</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ゲーム枠（スクリーンショットのダークグレー領域） -->
+  <div class="game-container">
+
+    <!-- 1. 初回パスワード入力画面 -->
+    <div id="auth-screen" class="screen">
+      <div class="auth-box">
+        <h2>🔒 パスワードを入力してください</h2>
+        <p class="sub-text">初回のみ入力が必要です</p>
+        <input type="password" id="password-input" placeholder="パスワード">
+        <p id="auth-error" class="error-text"></p>
+        <button id="next-btn" class="next-btn">次へ進む ▶︎</button>
+      </div>
+    </div>
+
+    <!-- 2. タイトル画面 -->
+    <div id="title-screen" class="screen hidden">
+      <div class="title-top">
+        <div class="high-score">ハイスコア: <span id="high-score-val">0</span></div>
+        <button id="reset-score-btn" class="mini-pill-btn">ハイスコアをリセット</button>
+      </div>
+
+      <div class="logo-area">
+        <div class="logo-pop">
+          <span class="p1">P</span><span class="o1">o</span><span class="p2">p</span>
+        </div>
+        <div class="logo-typing">タイピング</div>
+      </div>
+
+<div id="start-prompt" class="start-prompt">エンターキーでスタート！</div>
+      <div class="menu-buttons">
+        <div class="menu-row">
+          <button id="btn-record" class="menu-pill btn-blue">📄 記録</button>
+          <button id="btn-title" class="menu-pill btn-green">★ 獲得称号</button>
+          <button id="btn-skin" class="menu-pill btn-orange">ポップコーン変更</button>
+        </div>
+        <div class="menu-row">
+          <button id="btn-setting" class="menu-pill btn-gray">⚙ タイピング設定</button>
+          <button id="btn-sound" class="menu-pill btn-gray">🔊 効果音: ON</button>
+        </div>
+      </div>
+
+      <div class="title-footer">
+        <span>Ver.1.1</span>
+        <span>Original Clone</span>
+        <span></span>
+      </div>
+    </div>
+
+    <!-- 3. ゲームプレイ画面 -->
+    <div id="game-screen" class="screen hidden">
+      <!-- ポップコーンが弾けるレイヤー -->
+      <canvas id="popcorn-canvas" width="620" height="600"></canvas>
+      <!-- 上部：召喚粒数 -->
+      <div class="score-display">
+        <span id="score">0</span><span class="unit">粒</span>
+      </div>
+
+      <!-- 中央：黒いお題バー -->
+      <div class="word-bar">
+        <div id="word-jp">国</div>
+        <div id="word-romaji">
+          <span id="romaji-typed"></span><span id="romaji-untyped">kuni</span>
+        </div>
+      </div>
+
+      <!-- 右側：召喚レベル（星）＆コンボゲージ -->
+      <div class="level-panel">
+        <div class="level-label">召喚レベル</div>
+        <div class="star-badge">
+          <svg viewBox="0 0 100 100" class="star-svg">
+            <polygon points="50,5 63,36 96,39 71,61 79,94 50,76 21,94 29,61 4,39 37,36" />
+          </svg>
+          <span id="combo-level">1</span>
+        </div>
+        <div class="gauge-track">
+          <div id="gauge-fill" class="gauge-fill"></div>
+        </div>
+      </div>
+
+      <!-- 下部：丸いTIMEサークル -->
+      <div class="time-area">
+        <svg class="time-ring" width="110" height="110">
+          <circle class="time-ring-bg" cx="55" cy="55" r="46" />
+          <circle id="time-ring-progress" class="time-ring-fg" cx="55" cy="55" r="46" />
+        </svg>
+        <div class="time-text">
+          <span class="time-title">TIME</span>
+        </div>
+
+      </div>
+
+      <div class="esc-hint">Escキー：タイトルへ戻る</div>
+    </div>
+
+    <!-- 4. 結果発表画面（本家風正方形レイアウト） -->
+    <div id="result-screen" class="screen hidden">
+      <div class="result-top-bar">
+        <div class="high-score" id="result-highscore-box">
+          ハイスコア: <span id="result-high-score">0</span>
+          <!-- ハイスコア更新時に星が飛び出すエリア -->
+          <div id="highscore-star-stage"></div>
+        </div>
+      </div>
+
+
+      <!-- 右側に終了時の召喚レベル＆ゲージを残す -->
+      <div class="level-panel result-level-panel">
+        <div class="level-label">召喚レベル</div>
+        <div class="star-badge">
+          <svg viewBox="0 0 100 100" class="star-svg">
+            <polygon points="50,5 63,36 96,39 71,61 79,94 50,76 21,94 29,61 4,39 37,36" />
+          </svg>
+          <span id="result-combo-level">1</span>
+        </div>
+        <div class="gauge-track">
+          <div id="result-gauge-fill" class="gauge-fill"></div>
+        </div>
+      </div>
+
+      <div class="result-main-col">
+        <div class="result-card-mint">
+        <div id="new-record-badge" class="ribbon-badge hidden">
+          <span>ハイスコア更新！</span>
+        </div>
+
+          <!-- 2段重ねミニロゴ -->
+          <div class="result-mini-logo">
+            <div class="logo-top"><span class="p1">P</span><span class="o1">o</span><span class="p2">p</span></div>
+            <div class="logo-bottom">タイピング</div>
+          </div>
+
+          <!-- 二重枠の八角形パネル -->
+          <div class="octagon-outer">
+            <div class="octagon-inner">
+              <div class="octagon-score"><span id="final-score">0</span><span class="unit"> 粒の</span></div>
+              <div class="octagon-sub">ポップコーンを<br>召喚しました</div>
+            </div>
+          </div>
+
+          <!-- 称号バナー -->
+          <div class="rank-banner">
+            <span class="rank-tag">称号</span>
+            <span id="result-rank" class="rank-name">新人ポップコーン使い</span>
+            <button id="result-rank-list-btn" class="rank-list-mini">称号一覧</button>
+          </div>
+        </div>
+
+        <div class="result-icon-row">
+          <button id="back-title-btn" class="sq-btn sq-gray" title="タイトルへ戻る">
+            <svg viewBox="0 0 24 24" class="icon-svg"><path d="M12 3L2 12h3v8h6v-6h2v6h6v-8h3L12 3z"/></svg>
+          </button>
+          <button id="retry-btn" class="sq-btn sq-orange" title="リトライ">
+            <svg viewBox="0 0 24 24" class="icon-svg"><path d="M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+          </button>
+        </div>
+
+        <div class="result-footer-hint">
+          <span>Escキー：タイトルへ戻る</span>
+          <span>Enterキー：リトライ</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- サブメニュー用モーダル -->
+    <div id="modal-overlay" class="modal-overlay hidden">
+      <div class="modal-box">
+        <h3 id="modal-title">タイトル</h3>
+        <div id="modal-body" class="modal-body"></div>
+        <div id="modal-default-footer" style="margin-top: 16px;">
+          <button id="modal-close" class="menu-pill btn-gray">閉じる</button>
+        </div>
+      </div>
+    </div>
+
+
+  <script src="script.js"></script>
+</body>
+</html>
