@@ -1055,6 +1055,24 @@ function fadeTransition(callback) {
     });
   }, 350);
 }
+function playStartScaleSound() {
+  if (!saveData.sound) return;
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  const scaleFreqs = new Array(523.25, 587.33, 659.25, 698.46, 783.99, 880.00, 987.77, 1046.50);
+  scaleFreqs.forEach((freq, idx) => {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = "triangle";
+    const t = audioCtx.currentTime + idx * 0.045;
+    osc.frequency.setValueAtTime(freq, t);
+    gain.gain.setValueAtTime(0.2, t);
+    gain.gain.exponentialRampToValueAtTime(0.01, t + 0.14);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + 0.14);
+  });
+}
 
 function startGame() {
   if (isEnding) return;
