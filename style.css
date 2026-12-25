@@ -1218,3 +1218,8 @@ body {
   letter-spacing: 0.5px;
   word-break: break-all;
 }
+/* === 隠しボタン（見た目は普通のテキスト） === */
+.secret-text {
+  cursor: default;
+  user-select: none;
+}

@@ -1407,5 +1407,13 @@ function setupAppIcons() {
   testImg.src = "images/icon.png";
 }
 setupAppIcons();
+const secretBtn = document.getElementById("secret-btn");
+if (secretBtn) {
+  secretBtn.addEventListener("click", () => {
+    playLevelUpSound();
+    window.location.href = "bear.html";
+  });
+}
+
 
 initAuth();
