@@ -1335,5 +1335,68 @@ window.addEventListener("keydown", (e) => {
 
 document.getElementById("retry-btn").addEventListener("click", startGame);
 document.getElementById("back-title-btn").addEventListener("click", () => showScreen("title"));
+// === ホーム画面・タブ用の高解像度アイコン設定 ===
+function setupAppIcons() {
+  const testImg = new Image();
+  testImg.onload = () => {
+    // images/icon.png が存在する場合はそのまま使う
+  };
+  testImg.onerror = () => {
+    // 画像がない場合は512x512の高画質アイコンを自動生成してセット
+    const size = 512;
+    const c = document.createElement("canvas");
+    c.width = size;
+    c.height = size;
+    const g = c.getContext("2d");
+
+    // ダークグレーの斜めストライプ背景
+    g.fillStyle = "#2f2f2f";
+    g.fillRect(0, 0, size, size);
+    g.fillStyle = "#363636";
+    for (let i = -size; i < size * 2; i += 48) {
+      g.beginPath();
+      g.moveTo(i, 0);
+      g.lineTo(i + 24, 0);
+      g.lineTo(i + 24 - size, size);
+      g.lineTo(i - size, size);
+      g.closePath();
+      g.fill();
+    }
+
+    // 中央に「Pop」のカラフルロゴ（白縁取り付き）
+    g.font = "900 185px 'Hiragino Maru Gothic ProN', 'Yu Gothic', sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.lineWidth = 22;
+    g.lineJoin = "round";
+    g.strokeStyle = "#ffffff";
+
+    const letters = new Array(
+      { ch: "P", x: 138, color: "#ff8a3d" },
+      { ch: "o", x: 256, color: "#3dc2c8" },
+      { ch: "p", x: 374, color: "#9ccc3d" }
+    );
+    letters.forEach(item => {
+      g.strokeText(item.ch, item.x, 225);
+      g.fillStyle = item.color;
+      g.fillText(item.ch, item.x, 225);
+    });
+
+    // 下に「タイピング」の文字
+    g.font = "900 76px 'Hiragino Maru Gothic ProN', 'Yu Gothic', sans-serif";
+    g.lineWidth = 14;
+    g.strokeText("タイピング", 256, 365);
+    g.fillStyle = "#3dc2c8";
+    g.fillText("タイピング", 256, 365);
+
+    const dataUrl = c.toDataURL("image/png");
+    const fav = document.getElementById("favicon-link");
+    const apple = document.getElementById("apple-icon-link");
+    if (fav) fav.href = dataUrl;
+    if (apple) apple.href = dataUrl;
+  };
+  testImg.src = "images/icon.png";
+}
+setupAppIcons();
 
 initAuth();
