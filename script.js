@@ -1073,6 +1073,18 @@ function playStartScaleSound() {
     osc.stop(t + 0.14);
   });
 }
+function beginCountdownIfNeeded() {
+  if (timerStarted) return;
+  timerStarted = true;
+  clearInterval(timerId);
+  timerId = setInterval(() => {
+    timeLeft = Math.max(0, timeLeft - 0.1);
+    updateTimeRing();
+    if (timeLeft <= 0) {
+      endGame();
+    }
+  }, 100);
+}
 
 function startGame() {
   if (isEnding) return;
