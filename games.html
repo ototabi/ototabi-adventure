@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Secret Game Arcade</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      font-family: "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif;
+      background-color: #2f2f2f;
+      background-image: repeating-linear-gradient(-45deg, #2d2d2d, #2d2d2d 18px, #343434 18px, #343434 36px);
+      color: #ffffff;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* === 1. ゲーム選択メニュー画面 === */
+    #menu-view {
+      flex: 1;
+      max-width: 760px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 28px 20px;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+
+    .top-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+    }
+
+    .top-header h1 {
+      font-size: 1.5rem;
+      color: #ffca28;
+    }
+
+    .back-typing-btn {
+      background: #616161;
+      color: #ffffff;
+      border: none;
+      border-radius: 999px;
+      padding: 8px 18px;
+      font-size: 0.9rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .game-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 16px;
+    }
+
+    .game-card {
+      background: #1e1e1e;
+      border: 2px solid #555555;
+      border-radius: 14px;
+      padding: 18px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.15s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .game-card:hover, .game-card:active {
+      transform: translateY(-3px);
+      border-color: #ffca28;
+    }
+
+    .game-icon {
+      font-size: 2.6rem;
+    }
+
+    .game-title {
+      font-size: 1.05rem;
+      font-weight: bold;
+      color: #ffffff;
+    }
+
+    .game-desc {
+      font-size: 0.8rem;
+      color: #bdbdbd;
+    }
+
+    /* === 2. ゲームプレイ画面（iframeで読み込み） === */
+    #player-view {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+    }
+
+    .player-bar {
+      height: 42px;
+      background: #181818;
+      border-bottom: 1px solid #444;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 14px;
+    }
+
+    .bar-btn {
+      background: #424242;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 5px 12px;
+      font-size: 0.85rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    #current-game-name {
+      font-size: 0.95rem;
+      font-weight: bold;
+      color: #ffca28;
+    }
+
+    #game-frame {
+      flex: 1;
+      width: 100%;
+      height: calc(100vh - 42px);
+      border: none;
+      background: #000000;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ゲーム選択一覧 -->
+  <div id="menu-view">
+    <div class="top-header">
+      <h1>🎮 秘密のゲーム一覧</h1>
+      <button class="back-typing-btn" onclick="location.href='index.html'">タイピングへ戻る</button>
+    </div>
+
+    <div id="game-grid" class="game-grid"></div>
+  </div>
+
+  <!-- ゲーム実行画面 -->
+  <div id="player-view" class="hidden">
+    <div class="player-bar">
+      <button class="bar-btn" onclick="closeGame()">◀ ゲーム一覧へ戻る</button>
+      <span id="current-game-name">ゲームタイトル</span>
+      <button class="bar-btn" onclick="toggleFullscreen()">⛶ 全画面</button>
+    </div>
+    <iframe id="game-frame" allowfullscreen></iframe>
+  </div>
+
+  <script>
+    // ★ここに新しいゲームをどんどん追加できます！
+    const GAMES = [
+      {
+        title: "息抜きゲーム",
+        desc: "ボールをコロコロ",
+        icon: "🏐",
+        file: "games/Ball.html"
+      },
+      {
+        title: "ゲーム 2（準備中）",
+        desc: "games/game2.html を入れると遊べます",
+        icon: "👾",
+        file: "games/game2.html"
+      },
+      {
+        title: "ゲーム 3（準備中）",
+        desc: "games/game3.html を入れると遊べます",
+        icon: "🚀",
+        file: "games/game3.html"
+      }
+    ];
+
+    const menuView = document.getElementById("menu-view");
+    const playerView = document.getElementById("player-view");
+    const gameGrid = document.getElementById("game-grid");
+    const gameFrame = document.getElementById("game-frame");
+    const currentNameEl = document.getElementById("current-game-name");
+
+    // カードを自動生成
+    GAMES.forEach(g => {
+      const card = document.createElement("div");
+      card.className = "game-card";
+      card.innerHTML = `
+        <div class="game-icon">${g.icon}</div>
+        <div class="game-title">${g.title}</div>
+        <div class="game-desc">${g.desc}</div>
+      `;
+      card.addEventListener("click", () => openGame(g));
+      gameGrid.appendChild(card);
+    });
+
+    function openGame(game) {
+      currentNameEl.textContent = game.title;
+      gameFrame.src = game.file;
+      menuView.classList.add("hidden");
+      playerView.classList.remove("hidden");
+    }
+
+    function closeGame() {
+      gameFrame.src = ""; // 音を止めるために空にする
+      playerView.classList.add("hidden");
+      menuView.classList.remove("hidden");
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        playerView.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+  </script>
+</body>
+</html>

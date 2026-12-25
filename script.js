@@ -1411,7 +1411,7 @@ const secretBtn = document.getElementById("secret-btn");
 if (secretBtn) {
   secretBtn.addEventListener("click", () => {
     playLevelUpSound();
-    window.location.href = "bear.html";
+    window.location.href = "games.html";
   });
 }
 
