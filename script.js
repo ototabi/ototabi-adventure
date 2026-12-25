@@ -1148,7 +1148,8 @@ function endGame() {
   clearInterval(timerId);
   timerStarted = false;
 
-  // 1. お題バーを隠して「終了です」ギザギザバッジをふわっと表示
+  // 1. お題バーを隠して「終了です」ギザギザバッジをふわっと表示＋終了音（ドミソド）
+  playFinishSound();
   if (wordBar) wordBar.style.visibility = "hidden";
   if (finishBadge) {
     finishBadge.classList.remove("hidden");
@@ -1156,6 +1157,7 @@ function endGame() {
       finishBadge.classList.add("show");
     });
   }
+
 
   // 2. スコア・称号・ハイスコアの計算
   const rankObj = getRankObj(score);
