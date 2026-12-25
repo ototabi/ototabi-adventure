@@ -502,7 +502,7 @@ function spawnPopcornAndSmoke(level) {
     if (particles.length > 300) particles.shift();
     const px = 60 + Math.random() * 500;
     const py = 100 + Math.random() * 380;
-    const depthScale = 0.36 + Math.pow(Math.random(), 1.3) * 0.54;
+    const depthScale = 0.48 + Math.pow(Math.random(), 1.2) * 0.62;
     const angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.1;
     const speed = (10 + Math.random() * 12) * (0.7 + depthScale * 0.5);
 
@@ -568,16 +568,23 @@ function drawSmallStar(x, y, r, rot, color, alpha) {
   ctx.fill();
   ctx.restore();
 }
+let lastFrameTime = performance.now();
 
-function updatePhysicsLoop() {
+function updatePhysicsLoop(now) {
+  if (!now) now = performance.now();
+  // 60fps（約16.67ms）を1.0基準として、120HzのiPadでも同じ速度になるよう補正
+  const dt = Math.min(2.5, (now - lastFrameTime) / 16.67);
+  lastFrameTime = now;
+
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
+  // 1. 煙のアニメーション
   for (let i = smokes.length - 1; i >= 0; i--) {
     const sm = smokes.at(i);
-    sm.x += sm.vx;
-    sm.y += sm.vy;
-    sm.scale += 0.035;
-    sm.alpha -= 0.022;
+    sm.x += sm.vx * dt;
+    sm.y += sm.vy * dt;
+    sm.scale += 0.03 * dt;
+    sm.alpha -= 0.02 * dt;
     if (sm.alpha <= 0) {
       smokes.splice(i, 1);
       continue;
@@ -597,14 +604,15 @@ function updatePhysicsLoop() {
     });
   }
 
+  // 2. ポップコーンの落下（重力を 2.15 → 1.35 に緩めて見やすく調整）
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles.at(i);
-    p.vy += 2.15;
-    p.x += p.vx;
-    p.y += p.vy;
-    p.rot += p.vRot;
+    p.vy += 1.35 * dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.rot += p.vRot * dt;
 
-    if (p.y > canvas.height + 50) {
+    if (p.y > canvas.height + 60) {
       particles.splice(i, 1);
       continue;
     }
@@ -612,18 +620,19 @@ function updatePhysicsLoop() {
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(p.rot);
-    const drawSize = 72 * p.scale;
+    const drawSize = 80 * p.scale;
     ctx.drawImage(p.sprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
     ctx.restore();
   }
 
+  // 3. LEVEL UP! 時の星フェード
   for (let i = levelUpStars.length - 1; i >= 0; i--) {
     const st = levelUpStars.at(i);
-    st.x += st.vx;
-    st.y += st.vy;
-    st.vx *= 0.94;
-    st.vy *= 0.94;
-    st.alpha -= 0.028;
+    st.x += st.vx * dt;
+    st.y += st.vy * dt;
+    st.vx *= Math.pow(0.94, dt);
+    st.vy *= Math.pow(0.94, dt);
+    st.alpha -= 0.025 * dt;
     if (st.alpha <= 0) {
       levelUpStars.splice(i, 1);
       continue;
@@ -631,13 +640,14 @@ function updatePhysicsLoop() {
     drawSmallStar(st.x, st.y, st.size, st.rot, st.color, st.alpha);
   }
 
+  // 4. LEVEL UP! 文字の落下（ポップコーンと同じ重力 1.35）
   for (let i = levelUpTexts.length - 1; i >= 0; i--) {
     const lt = levelUpTexts.at(i);
-    lt.vy += 2.15;
-    lt.x += lt.vx;
-    lt.y += lt.vy;
+    lt.vy += 1.35 * dt;
+    lt.x += lt.vx * dt;
+    lt.y += lt.vy * dt;
 
-    if (lt.y > canvas.height + 50) {
+    if (lt.y > canvas.height + 60) {
       levelUpTexts.splice(i, 1);
       continue;
     }
@@ -648,12 +658,12 @@ function updatePhysicsLoop() {
     ctx.fillStyle = lt.color;
     ctx.fillText("LEVEL UP!", lt.x, lt.y);
     ctx.restore();
-
   }
 
   requestAnimationFrame(updatePhysicsLoop);
 }
-updatePhysicsLoop();
+requestAnimationFrame(updatePhysicsLoop);
+
 // === 5. 画面要素と認証・モーダル ===
 const screens = {
   auth: document.getElementById("auth-screen"),
