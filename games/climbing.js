@@ -203,13 +203,13 @@ function buildMountainCourse() {
 
 // === 5. ゲーム状態＆操作（方向キー＋スペース／iPad十字キー＋JUMP） ===
 let state = "rule"; // "rule" | "playing" | "paused" | "clear" | "gameover"
-let remainTime = 90.0; // 1:30（90秒）カウントダウン
+let remainTime = 90.0;
 let lastTimestamp = performance.now();
 let tick = 0;
 
 const cat = {
   x: 240,
-  y: 230,
+  y: 240,
   vx: 0,
   vy: 0,
   grabbedHold: null,
@@ -227,11 +227,10 @@ function doJumpOrGrab() {
   if (state !== "playing") return;
   if (cat.stunTimer > 0) return;
 
-  // 1. すでにホールドを掴んでいる or 草足場に立っている → ジャンプ！
   if (cat.grabbedHold || cat.onGrass) {
     cat.grabbedHold = null;
     cat.onGrass = false;
-    cat.vy = -7.6;
+    cat.vy = -7.8;
     if (input.left) cat.vx = -3.4;
     else if (input.right) cat.vx = 3.4;
     else cat.vx = 0;
@@ -239,18 +238,17 @@ function doJumpOrGrab() {
     return;
   }
 
-  // 2. 空中にいるときにスペース/JUMPを押した → 近くのホールドを「ぎゅっと掴む」！
   tryGrabNearestHold();
 }
 
 function tryGrabNearestHold() {
   for (const h of holds) {
     const dx = Math.abs(cat.x - h.x);
-    const dy = Math.abs((cat.y - 14) - h.y);
-    if (dx < 24 && dy < 24) {
+    const dy = Math.abs((cat.y - 16) - h.y);
+    if (dx < 26 && dy < 26) {
       cat.grabbedHold = h;
       cat.x = h.x;
-      cat.y = h.y + 14;
+      cat.y = h.y + 16;
       cat.vx = 0;
       cat.vy = 0;
       sfxGrab();
@@ -260,7 +258,6 @@ function tryGrabNearestHold() {
   return false;
 }
 
-// キーボード入力
 window.addEventListener("keydown", (e) => {
   if (state === "rule" || state === "clear" || state === "gameover") {
     if (e.key === "Enter" || e.code === "Space") {
@@ -286,7 +283,6 @@ window.addEventListener("keyup", (e) => {
   if (e.key === "ArrowRight" || e.key === "KeyD") input.right = false;
 });
 
-// iPad用タッチボタン紐付け
 function bindTouch(id, key) {
   const el = document.getElementById(id);
   if (!el) return;
@@ -321,7 +317,6 @@ if (padJump) {
   padJump.addEventListener("mouseup", () => { padJump.classList.remove("pressed"); });
 }
 
-// 一時停止ボタン
 pauseBtn.addEventListener("click", () => {
   if (state === "playing") {
     state = "paused";
@@ -333,12 +328,11 @@ pauseBtn.addEventListener("click", () => {
   }
 });
 
-// OKボタン（ゲーム開始・リトライ）
 okBtn.addEventListener("click", () => {
   if (audioCtx.state === "suspended") audioCtx.resume();
   buildMountainCourse();
   cat.x = 240;
-  cat.y = 230;
+  cat.y = 240;
   cat.vx = 0;
   cat.vy = 0;
   cat.grabbedHold = null;
@@ -374,43 +368,38 @@ function update(dt) {
 
   if (cat.stunTimer > 0) cat.stunTimer -= dt;
 
-  // 青いホールドの左右移動
   for (const h of holds) {
     if (h.type === "blue") {
       h.x = h.baseX + Math.sin(tick * 0.035 + h.phase) * h.moveRange;
     }
   }
 
-  // 状態ごとの移動処理
   if (cat.grabbedHold) {
-    // ぎゅっと掴んでいる状態：ホールドと一緒に動き、上下左右で体を少し傾ける
     cat.x = cat.grabbedHold.x + (input.right ? 4 : input.left ? -4 : 0);
-    cat.y = cat.grabbedHold.y + 14 + (input.down ? 4 : input.up ? -4 : 0);
+    cat.y = cat.grabbedHold.y + 16 + (input.down ? 4 : input.up ? -4 : 0);
     cat.vx = 0;
     cat.vy = 0;
   } else if (cat.onGrass) {
-    // 草足場の上を歩いている状態
     const walkSpd = 2.6;
     if (input.left) cat.x -= walkSpd * dt;
     if (input.right) cat.x += walkSpd * dt;
     if (input.up) cat.y -= walkSpd * 0.8 * dt;
     if (input.down) cat.y += walkSpd * 0.8 * dt;
 
-    // 今の草足場から踏み外したかチェック
+    // 今の草足場から踏み外したか判定（足元のY座標基準）
     const standing = grassLedges.find(g =>
       cat.x >= g.x + 6 && cat.x <= g.x + g.w - 6 &&
-      cat.y >= g.y + 4 && cat.y <= g.y + g.h - 4
+      cat.y >= g.y + 8 && cat.y <= g.y + g.h - 4
     );
     if (!standing) {
       cat.onGrass = false;
       cat.vy = 0;
     }
   } else {
-    // ジャンプ・落下中の空中移動
     if (input.left) cat.vx = Math.max(-3.6, cat.vx - 0.25 * dt);
     if (input.right) cat.vx = Math.min(3.6, cat.vx + 0.25 * dt);
 
-    cat.vy += 0.34 * dt; // 重力
+    cat.vy += 0.34 * dt;
     if (cat.vy > 7.5) cat.vy = 7.5;
 
     cat.x += cat.vx * dt;
@@ -418,15 +407,12 @@ function update(dt) {
 
     cat.x = Math.max(28, Math.min(canvas.width - 28, cat.x));
 
-    // 下降中（vy >= 0）にホールドや草足場に重なったら自動で「ぎゅっと掴む / 着地する」
     if (cat.vy >= 0 && cat.stunTimer <= 0) {
-      if (tryGrabNearestHold()) {
-        // ホールドを掴んだ
-      } else {
+      if (!tryGrabNearestHold()) {
         for (const g of grassLedges) {
           if (
             cat.x >= g.x + 6 && cat.x <= g.x + g.w - 6 &&
-            cat.y >= g.y + 6 && cat.y <= g.y + g.h - 6
+            cat.y >= g.y + 10 && cat.y <= g.y + g.h - 6
           ) {
             cat.onGrass = true;
             cat.vx = 0;
@@ -439,17 +425,17 @@ function update(dt) {
     }
   }
 
-  // 海面（スタート下）まで落ちたらスタート地点に復帰
-  if (cat.y > 265) {
+  // 海面（Y=280より下）に落ちたらスタート地点に復帰
+  if (cat.y > 280) {
     cat.x = 240;
-    cat.y = 230;
+    cat.y = 240;
     cat.vx = 0;
     cat.vy = 0;
     cat.grabbedHold = null;
     cat.onGrass = true;
   }
 
-  // 上から転がってくる雪玉の生成と移動（2枚目・3枚目再現）
+  // 雪玉の生成と移動
   snowSpawnTimer -= dt;
   if (snowSpawnTimer <= 0) {
     snowSpawnTimer = 55 + Math.random() * 45;
@@ -465,7 +451,6 @@ function update(dt) {
     const sb = snowballs.at(i);
     sb.y += sb.vy * dt;
 
-    // 白い雪煙の軌跡を残す
     if (tick % 3 === 0) {
       snowTrails.push({
         x: sb.x + (Math.random() - 0.5) * 14,
@@ -474,9 +459,8 @@ function update(dt) {
       });
     }
 
-    // 三毛猫との当たり判定
     if (cat.stunTimer <= 0) {
-      const dist = Math.hypot(cat.x - sb.x, (cat.y - 12) - sb.y);
+      const dist = Math.hypot(cat.x - sb.x, (cat.y - 14) - sb.y);
       if (dist < sb.r + 10) {
         cat.grabbedHold = null;
         cat.onGrass = false;
@@ -497,15 +481,12 @@ function update(dt) {
     if (tr.alpha <= 0) snowTrails.splice(i, 1);
   }
 
-  // カメラ追従（三毛猫を画面中央やや下に保つ）
   const targetCamY = Math.min(0, cat.y - 190);
   cameraY += (targetCamY - cameraY) * 0.12;
 
-  // 標高更新（0m 〜 86m）
-  const currentMeters = Math.max(0, Math.min(GOAL_METERS, Math.floor((START_Y - cat.y) / PX_PER_METER)));
+  const currentMeters = Math.max(0, Math.min(GOAL_METERS, Math.floor((240 - cat.y) / PX_PER_METER)));
   hudHeight.textContent = `${currentMeters} m / ${GOAL_METERS} m`;
 
-  // 86m頂上ゴール到達！
   if (currentMeters >= GOAL_METERS && cat.onGrass) {
     sfxClear();
     state = "clear";
@@ -516,18 +497,16 @@ function update(dt) {
   }
 }
 
-// === 7. レトロピクセル岩壁・草足場・宝石ホールド描画 ===
+// === 7. レトロピクセル岩壁・草足場・三毛猫描画 ===
 function draw() {
   ctx.save();
   ctx.translate(0, -Math.round(cameraY));
 
-  // 1. 茶色い切り立った岩壁背景（縦の岩肌テクスチャ再現）
   const topY = Math.floor(cameraY) - 40;
   const viewH = canvas.height + 80;
   ctx.fillStyle = "#8c6d53";
   ctx.fillRect(0, topY, canvas.width, viewH);
 
-  // 岩肌の縦筋と陰影
   for (let rx = 0; rx < canvas.width; rx += 16) {
     ctx.fillStyle = (rx / 16) % 2 === 0 ? "#7a5c43" : "#9c7c61";
     ctx.fillRect(rx, topY, 8, viewH);
@@ -535,26 +514,23 @@ function draw() {
     ctx.fillRect(rx + 6, topY, 2, viewH);
   }
 
-  // 2. 下部の青い海（2枚目再現）
+  // 海面（Y=275より下に配置してスタート足場と重ならないようにする）
   ctx.fillStyle = "#467599";
-  ctx.fillRect(0, 235, canvas.width, 120);
+  ctx.fillRect(0, 275, canvas.width, 90);
   ctx.fillStyle = "#7ea8be";
-  for (let wy = 242; wy < 340; wy += 12) {
+  for (let wy = 282; wy < 350; wy += 12) {
     for (let wx = (wy % 24 === 0 ? 8 : 20); wx < canvas.width; wx += 32) {
       ctx.fillRect(wx, wy, 10, 3);
     }
   }
 
-  // 3. 草の生えた休憩足場（2枚目・3枚目再現）
   for (const g of grassLedges) {
-    // 崖の側面（茶色い岩の厚み）
     ctx.fillStyle = "#5c432e";
     ctx.fillRect(g.x, g.y + g.h - 10, g.w, 14);
     ctx.fillStyle = "#a38264";
     for (let sx = g.x + 4; sx < g.x + g.w - 4; sx += 8) {
       ctx.fillRect(sx, g.y + g.h - 8, 4, 10);
     }
-    // 緑の芝生上面
     ctx.fillStyle = "#6a994e";
     ctx.fillRect(g.x, g.y, g.w, g.h - 10);
     ctx.fillStyle = "#a7c957";
@@ -565,19 +541,18 @@ function draw() {
     }
   }
 
-  // 頂上のゴールフラッグ（86m地点）
+  // 頂上のゴールフラッグ
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(238, GOAL_Y - 38, 3, 36);
   ctx.fillStyle = "#dc2626";
   ctx.fillRect(241, GOAL_Y - 36, 22, 14);
 
-  // 4. 壁の宝石ホールド（ピンク＆青）
+  // 壁の宝石ホールド
   for (const h of holds) {
     if (h.y < cameraY - 30 || h.y > cameraY + canvas.height + 30) continue;
     const hx = Math.round(h.x);
     const hy = Math.round(h.y);
 
-    // 影
     ctx.fillStyle = "#3b2818";
     ctx.fillRect(hx - 6, hy - 5, 12, 11);
 
@@ -592,12 +567,11 @@ function draw() {
       ctx.fillStyle = "#f472b6";
       ctx.fillRect(hx - 4, hy - 5, 8, 5);
     }
-    // 中央のキラッとしたハイライト
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(hx - 2, hy - 3, 3, 3);
   }
 
-  // 5. 雪玉の白い軌跡＆転がる雪玉
+  // 雪玉と白い雪煙
   for (const tr of snowTrails) {
     ctx.fillStyle = `rgba(255, 255, 255, ${tr.alpha})`;
     ctx.fillRect(Math.round(tr.x), Math.round(tr.y), 3, 3);
@@ -616,13 +590,13 @@ function draw() {
     ctx.fill();
   }
 
-  // 6. 三毛猫クライマー（点滅無敵対応）
+  // 三毛猫クライマーの描画
   if (cat.stunTimer <= 0 || Math.floor(tick / 3) % 2 === 0) {
     let sprite = CAT_STAND;
     if (cat.grabbedHold) sprite = CAT_CLIMB;
     else if (!cat.onGrass) sprite = CAT_JUMP;
 
-    drawGridToCtx(ctx, sprite, CALICO_PALETTE, cat.x - 16, cat.y - 32, 2, cat.facingLeft);
+    drawGridToCtx(ctx, sprite, CALICO_PAL, cat.x - 16, cat.y - 34, 2, cat.facingLeft);
   }
 
   ctx.restore();
@@ -638,3 +612,4 @@ function loop(now) {
 
 buildMountainCourse();
 requestAnimationFrame(loop);
+
