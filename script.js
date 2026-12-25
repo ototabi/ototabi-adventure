@@ -1148,20 +1148,25 @@ function endGame() {
   clearInterval(timerId);
   timerStarted = false;
 
-  // 1. お題バーを隠して「終了です」ギザギザバッジをふわっと表示＋終了音（ドミソド）
-  playFinishSound();
-  if (wordBar) wordBar.style.visibility = "hidden";
-  if (finishBadge) {
-    finishBadge.classList.remove("hidden");
+  // 1. 終了音（ド・ミ・ソ・ド）を鳴らす
+  try {
+    playFinishSound();
+  } catch (e) {}
+
+  // 2. お題バーを隠して「終了です」ギザギザバッジをふわっと表示
+  const bar = document.querySelector(".word-bar");
+  const badgeEl = document.getElementById("finish-badge");
+  if (bar) bar.style.visibility = "hidden";
+  if (badgeEl) {
+    badgeEl.classList.remove("hidden");
     requestAnimationFrame(() => {
-      finishBadge.classList.add("show");
+      badgeEl.classList.add("show");
     });
   }
 
-
-  // 2. スコア・称号・ハイスコアの計算
+  // 3. スコア・称号・ハイスコアの計算
   const rankObj = getRankObj(score);
-  if (rankObj.exact) {
+  if (rankObj && rankObj.exact) {
     if (!saveData.specialRanks) saveData.specialRanks = new Array();
     if (!saveData.specialRanks.includes(rankObj.id)) {
       saveData.specialRanks.push(rankObj.id);
@@ -1174,34 +1179,39 @@ function endGame() {
   saveData.totalPopped += score;
   persistData();
 
-  // 3. 1.4秒後に画面全体をフェードアウトして結果画面へ切り替え
+  // 4. 1.4秒後にフェードアウトして結果画面へ切り替え
   setTimeout(() => {
     fadeTransition(() => {
-      if (finishBadge) {
-        finishBadge.classList.remove("show");
-        finishBadge.classList.add("hidden");
+      if (badgeEl) {
+        badgeEl.classList.remove("show");
+        badgeEl.classList.add("hidden");
       }
-      if (wordBar) wordBar.style.visibility = "visible";
+      if (bar) bar.style.visibility = "visible";
 
       document.getElementById("result-high-score").textContent = saveData.highScore.toLocaleString();
       document.getElementById("final-score").textContent = score.toLocaleString();
-      document.getElementById("result-combo-level").textContent = level;
-      document.getElementById("result-gauge-fill").style.height = gaugeFill.style.height;
+      const resLv = document.getElementById("result-combo-level");
+      if (resLv) resLv.textContent = level;
+      const resGauge = document.getElementById("result-gauge-fill");
+      if (resGauge && gaugeFill) resGauge.style.height = gaugeFill.style.height;
 
       const resultRankEl = document.getElementById("result-rank");
-      resultRankEl.innerHTML = `
-        <img src="images/${rankObj.id}.png" class="result-rank-img" alt="${rankObj.title}" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';">
-        <span style="display:none;">${rankObj.title}</span>
-      `;
+      if (resultRankEl && rankObj) {
+        resultRankEl.innerHTML = `
+          <img src="images/${rankObj.id}.png" class="result-rank-img" alt="${rankObj.title}" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';">
+          <span style="display:none;">${rankObj.title}</span>
+        `;
+      }
 
-      const badge = document.getElementById("new-record-badge");
-      if (isNewRecord && score > 0) {
-        badge.classList.remove("hidden");
-        playHighScoreSound();
-        triggerHighScoreStars();
-      } else {
-        badge.classList.add("hidden");
-        playFinishSound();
+      const recBadge = document.getElementById("new-record-badge");
+      if (recBadge) {
+        if (isNewRecord && score > 0) {
+          recBadge.classList.remove("hidden");
+          if (typeof playHighScoreSound === "function") playHighScoreSound();
+          if (typeof triggerHighScoreStars === "function") triggerHighScoreStars();
+        } else {
+          recBadge.classList.add("hidden");
+        }
       }
 
       isEnding = false;
