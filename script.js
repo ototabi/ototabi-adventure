@@ -504,8 +504,7 @@ function spawnPopcornAndSmoke(level) {
     const py = 100 + Math.random() * 380;
     const depthScale = 0.48 + Math.pow(Math.random(), 1.2) * 0.62;
     const angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.1;
-    const speed = (10 + Math.random() * 12) * (0.7 + depthScale * 0.5);
-
+    const speed = (7 + Math.random() * 8) * (0.7 + depthScale * 0.5);
     particles.push({
       x: px,
       y: py,
