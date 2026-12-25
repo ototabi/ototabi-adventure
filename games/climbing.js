@@ -3,22 +3,17 @@ const canvas = document.getElementById("climb-canvas");
 const ctx = canvas.getContext("2d");
 ctx.imageSmoothingEnabled = false;
 
+const hudTimer = document.getElementById("hud-timer");
 const hudHeight = document.getElementById("hud-height");
-const hudTime = document.getElementById("hud-time");
-const hudBest = document.getElementById("hud-best");
-const overlay = document.getElementById("climb-overlay");
-const ovTitle = document.getElementById("ov-title");
-const ovDesc = document.getElementById("ov-desc");
-const ovBtn = document.getElementById("ov-btn");
+const ruleModal = document.getElementById("rule-modal");
+const modalMainTitle = document.getElementById("modal-main-title");
+const okBtn = document.getElementById("ok-btn");
+const pauseBtn = document.getElementById("pause-btn");
 
-const BEST_KEY = "pixel_mountain_climb_best_v1";
-let bestTime = localStorage.getItem(BEST_KEY) ? parseFloat(localStorage.getItem(BEST_KEY)) : null;
-if (bestTime !== null) hudBest.textContent = `${bestTime.toFixed(1)}s`;
-
-// === 2. 和風8bitサウンド（Web Audio API） ===
+// === 2. レトロ効果音（Web Audio API） ===
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 
-function playTone(f1, f2, dur, type = "square", vol = 0.14) {
+function playTone(f1, f2, dur, type = "square", vol = 0.13) {
   if (audioCtx.state === "suspended") audioCtx.resume();
   const osc = audioCtx.createOscillator();
   const gain = audioCtx.createGain();
@@ -33,535 +28,613 @@ function playTone(f1, f2, dur, type = "square", vol = 0.14) {
   osc.stop(audioCtx.currentTime + dur);
 }
 
-function sfxGrab() { playTone(330, 587.33, 0.11, "square", 0.14); }
-function sfxGoldenGrab() {
-  playTone(587.33, 880, 0.08, "triangle", 0.18);
-  setTimeout(() => playTone(880, 1174.66, 0.16, "triangle", 0.18), 70);
-}
-function sfxCrumble() { playTone(160, 75, 0.16, "sawtooth", 0.16); }
-function sfxHitBird() { playTone(200, 65, 0.25, "sawtooth", 0.2); }
-function sfxGoal() {
-  // 和風ペンタトニック（ヨナ抜き音階）ファンファーレ
-  const notes = new Array(523.25, 587.33, 659.25, 783.99, 1046.50);
-  notes.forEach((f, i) => setTimeout(() => playTone(f, null, 0.18, "triangle", 0.18), i * 100));
+function sfxJump() { playTone(260, 560, 0.12, "square", 0.13); }
+function sfxGrab() { playTone(440, 620, 0.08, "triangle", 0.16); }
+function sfxSnowHit() { playTone(160, 60, 0.24, "sawtooth", 0.18); }
+function sfxClear() {
+  const notes = new Array(523.25, 659.25, 783.99, 1046.50);
+  notes.forEach((f, i) => setTimeout(() => playTone(f, null, 0.18, "triangle", 0.16), i * 100));
 }
 
-// === 3. ドット絵キャラクター描画 ===
-function drawPixels(grid, palette, x, y, pxSize = 2, flipX = false) {
+// === 3. 三毛猫クライマーのドット絵データ ===
+function drawGridToCtx(targetCtx, grid, palette, x, y, px = 2, flipX = false) {
   const rows = grid.length;
   const cols = grid.at(0).length;
   for (let r = 0; r < rows; r++) {
-    const line = grid.at(r);
+    const rowStr = grid.at(r);
     for (let c = 0; c < cols; c++) {
-      const ch = line.at(c);
+      const ch = rowStr.at(c);
       if (ch === "." || !palette[ch]) continue;
-      ctx.fillStyle = palette[ch];
-      const col = flipX ? (cols - 1 - c) : c;
-      ctx.fillRect(Math.round(x + col * pxSize), Math.round(y + r * pxSize), pxSize, pxSize);
+      targetCtx.fillStyle = palette[ch];
+      const drawC = flipX ? (cols - 1 - c) : c;
+      targetCtx.fillRect(Math.round(x + drawC * px), Math.round(y + r * px), px, px);
     }
   }
 }
 
-// 猫クライマー（赤いハチマキ＋白猫忍者のドット絵 14x16）
-const CLIMBER_PALETTE = {
-  W: "#ffffff", // 白い毛
-  R: "#ef4444", // 赤いハチマキ・帯
-  B: "#1e293b", // 紺色の袴・目
-  P: "#fda4af"  // 耳の中
+// 三毛猫パレット（茶色ブチ・黒ブチ・白毛・赤いスカーフ・青いズボン・黄色い瞳）
+const CALICO_PAL = {
+  O: "#d97724", // 茶色の三毛模様
+  K: "#261c16", // 黒い三毛模様・輪郭
+  W: "#fff8eb", // 白い毛並み
+  R: "#dc2626", // 赤いスカーフ
+  B: "#2563eb", // 青いオーバーオール
+  Y: "#facc15"  // 黄色い目
 };
 
-const CLIMBER_GRAB = new Array(
-  ".WW........WW.",
-  "WPWW......WWPW",
-  "RRRRRRRRRRRRRR",
-  "WWWWWWWWWWWWWW",
-  "WWBWWWWWWWWBWW",
-  "WWWWWWBWWWWWWW",
-  ".WWWWWWWWWWWW.",
-  "WW.BBBBBBBB.WW",
-  "WW.BBBBBBBB.WW",
-  "...RRRRRRRR...",
-  "...BBBBBBBB...",
-  "..BBBB..BBBB..",
-  "..BBB....BBB..",
-  "..WW......WW..",
-  "..............",
-  ".............."
+// 正面立ちポーズ（16x18）
+const CAT_STAND = new Array(
+  "..OO........KK..",
+  ".OOOO......KKKK.",
+  ".OOWOO....KKWKK.",
+  "OOOWWWWWWWWWKKKK",
+  "OOWWWWWWWWWWWKKK",
+  "OOWYWWWWWWWWYWKK",
+  ".WWWWWWKKWWWWWW.",
+  "..WWWWWWWWWWWW..",
+  "...RRRRRRRRRR...",
+  "..WWRRRRRRRRWW..",
+  "WW..BBBBBBBB..WW",
+  "WW..BBBBBBBB..WW",
+  "....BBBBBBBB....",
+  "....BBB..BBB....",
+  "....BBB..BBB....",
+  "....WW....WW....",
+  "................",
+  "................"
 );
 
-const CLIMBER_JUMP = new Array(
-  "WW..........WW",
-  "WPWW......WWPW",
-  "RRRRRRRRRRRRRR",
-  "WWWWWWWWWWWWWW",
-  "WWBWWWWWWWWBWW",
-  "WWWWWWBWWWWWWW",
-  ".WWWWWWWWWWWW.",
-  "..BBBBBBBBBB..",
-  "..BBBBBBBBBB..",
-  "...RRRRRRRR...",
-  "...BBBBBBBB...",
-  "...BBBBBBBB...",
-  "....BB..BB....",
-  "....WW..WW....",
-  "..............",
-  ".............."
+// 壁をぎゅっと掴んでよじ登る背面ポーズ（16x18・しっぽ付き）
+const CAT_CLIMB = new Array(
+  "WW............WW",
+  "WWOO........KKWW",
+  ".OOOO......KKKK.",
+  "OOOWOOOOOOOOOKKK",
+  "OOOOOOOOOOOOOKKK",
+  "OOOOOOWWWOOOOKKK",
+  ".OOOOOWWWOOOOKK.",
+  "..RRRRRRRRRRRR..",
+  "...RRRRRRRRRR...",
+  "...BBBBBBBBBB...",
+  "...BBBBBBBBBB...",
+  "..BBBBBBBBBBBB..",
+  "..BBB..OO..BBB..",
+  "..WW..OOOO..WW..",
+  "......OOWW......",
+  ".......WW.......",
+  "................",
+  "................"
 );
 
-// お邪魔鳥のドット絵（12x8）
-const BIRD_PALETTE = {
-  K: "#334155",
-  Y: "#facc15",
-  W: "#f8fafc"
-};
-
-const BIRD_A = new Array(
-  "..KK........",
-  ".KKKK.......",
-  "YYKKWKKKKK..",
-  ".KKKKKKKKKKK",
-  "..KKKKKKKK..",
-  "....KKKK....",
-  ".....KK.....",
-  "............"
+// ジャンプポーズ（16x18）
+const CAT_JUMP = new Array(
+  "WW............WW",
+  "WWOO........KKWW",
+  ".OOOO......KKKK.",
+  "OOOWWWWWWWWWKKKK",
+  "OOWYWWWWWWWWYWKK",
+  ".WWWWWWKKWWWWWW.",
+  "..RRRRRRRRRRRR..",
+  ".WWRRRRRRRRRRWW.",
+  "...BBBBBBBBBB...",
+  "...BBBBBBBBBB...",
+  "..BBBB....BBBB..",
+  "..WW........WW..",
+  "....OO..........",
+  "....OOWW........",
+  "................",
+  "................",
+  "................",
+  "................"
 );
 
-const BIRD_B = new Array(
-  "............",
-  "....KK......",
-  "YYKKWKKKKK..",
-  ".KKKKKKKKKKK",
-  "..KKKKKKKK..",
-  ".KKKK.......",
-  "..KK........",
-  "............"
-);
+// ルール説明カード内のミニ三毛猫アイコンを描画
+function renderRuleIcons() {
+  const cMove = document.getElementById("icon-move-canvas")?.getContext("2d");
+  const cJump = document.getElementById("icon-jump-canvas")?.getContext("2d");
+  const cFace = document.getElementById("icon-face-canvas")?.getContext("2d");
 
-// === 4. クライミングコース生成（標高 0m 〜 500m） ===
-const GOAL_METERS = 500;
-const PIXELS_PER_METER = 10; // 500m = 5000px
-const GOAL_Y = -GOAL_METERS * PIXELS_PER_METER;
+  if (cMove) {
+    cMove.imageSmoothingEnabled = false;
+    drawGridToCtx(cMove, CAT_STAND, CALICO_PAL, 8, 6, 3);
+  }
+  if (cJump) {
+    cJump.imageSmoothingEnabled = false;
+    drawGridToCtx(cJump, CAT_JUMP, CALICO_PAL, 8, 6, 3);
+  }
+  if (cFace) {
+    cFace.imageSmoothingEnabled = false;
+    drawGridToCtx(cFace, CAT_STAND.slice(0, 8), CALICO_PAL, 0, 4, 2);
+  }
+}
+renderRuleIcons();
+
+// === 4. 86m岩壁コース生成（ピンクホールド・青ホールド・草足場・雪玉） ===
+const GOAL_METERS = 86;
+const PX_PER_METER = 26; // 86m = 2236px
+const START_Y = 230;
+const GOAL_Y = START_Y - GOAL_METERS * PX_PER_METER;
 
 let holds = new Array();
-let birds = new Array();
-let particles = new Array();
+let grassLedges = new Array();
+let snowballs = new Array();
+let snowTrails = new Array();
 
-function generateCourse() {
+function buildMountainCourse() {
   holds = new Array();
-  birds = new Array();
-  particles = new Array();
+  grassLedges = new Array();
+  snowballs = new Array();
+  snowTrails = new Array();
 
-  // スタート地点の最初のホールド（中央）
-  let curX = 180;
-  let curY = 440;
-  holds.push({ x: curX, y: curY, type: "normal", broken: false, crumbleTimer: 0 });
+  // 1. スタート地点の大きな草足場（2枚目画像再現）
+  grassLedges.push({ x: 185, y: 205, w: 110, h: 72 });
 
-  // 頂上（GOAL_Y）まで左右にホールドを自動生成
-  while (curY > GOAL_Y + 60) {
-    const stepY = 54 + Math.random() * 16;
+  // 2. 途中の休憩用草足場（3枚目画像再現：20m・45m・68m付近）
+  grassLedges.push({ x: 190, y: START_Y - 20 * PX_PER_METER, w: 100, h: 68 });
+  grassLedges.push({ x: 135, y: START_Y - 45 * PX_PER_METER, w: 100, h: 68 });
+  grassLedges.push({ x: 245, y: START_Y - 68 * PX_PER_METER, w: 100, h: 68 });
+
+  // 3. 頂上のゴール草広場（86m地点）
+  grassLedges.push({ x: 140, y: GOAL_Y - 10, w: 200, h: 80 });
+
+  // 4. 壁の宝石ホールド（ピンク＝通常、青＝左右に動くホールド）を頂上まで配置
+  let curY = 165;
+  let curX = 240;
+
+  while (curY > GOAL_Y + 35) {
+    // 休憩足場のすぐ上にも掴みやすいホールドを配置
+    const stepY = 38 + Math.random() * 16;
     curY -= stepY;
 
-    // 前のホールドから左または右に飛び移れる距離に配置
-    const dir = curX < 110 ? 1 : (curX > 250 ? -1 : (Math.random() < 0.5 ? -1 : 1));
-    const jumpDist = 65 + Math.random() * 55;
-    curX = Math.max(46, Math.min(314, curX + dir * jumpDist));
+    const shift = (Math.random() - 0.5) * 140;
+    curX = Math.max(70, Math.min(410, curX + shift));
 
-    // 標高が上がるほどギミックホールド（崩れる岩・黄金の加速ホールド）が増える
-    const progress = Math.abs(curY - 440) / (GOAL_METERS * PIXELS_PER_METER);
-    let type = "normal";
-    const rnd = Math.random();
-    if (rnd < 0.14) {
-      type = "gold"; // 大きく飛び上がる黄金ホールド
-    } else if (progress > 0.15 && rnd < 0.14 + progress * 0.35) {
-      type = "crumble"; // 掴むと1.2秒で崩れる岩
-    }
-
-    holds.push({ x: curX, y: curY, type: type, broken: false, crumbleTimer: 0 });
-
-    // 一定間隔でお邪魔の鳥を配置
-    if (progress > 0.12 && Math.random() < 0.22) {
-      birds.push({
-        x: Math.random() * 320,
-        y: curY - 26,
-        vx: (Math.random() < 0.5 ? 1 : -1) * (1.2 + progress * 1.4),
-        stunCooldown: 0
-      });
-    }
-  }
-}
-// === 5. ゲーム状態＆操作制御 ===
-let gameState = "title"; // "title" | "playing" | "clear" | "gameover"
-let elapsedTime = 0;
-let lastTime = performance.now();
-let frameTick = 0;
-
-const climber = {
-  x: 180,
-  y: 440,
-  vx: 0,
-  vy: 0,
-  grabbedHold: null,
-  facingLeft: false,
-  stunTimer: 0
-};
-
-let cameraY = 0; // 画面上端のワールドY座標
-
-function spawnSpark(x, y, color, count = 8) {
-  for (let i = 0; i < count; i++) {
-    const ang = (Math.PI * 2 * i) / count;
-    particles.push({
-      x: x,
-      y: y,
-      vx: Math.cos(ang) * (1.8 + Math.random() * 2.2),
-      vy: Math.sin(ang) * (1.8 + Math.random() * 2.2) - 1,
-      life: 24,
-      color: color
+    const isBlue = Math.random() < 0.25;
+    holds.push({
+      x: curX,
+      y: curY,
+      baseX: curX,
+      type: isBlue ? "blue" : "pink",
+      phase: Math.random() * Math.PI * 2,
+      moveRange: isBlue ? 36 : 0
     });
   }
 }
 
-// 左または右へ斜め上に飛び出すアクション
-function jumpDirection(dir) {
-  if (gameState !== "playing") return;
-  if (climber.stunTimer > 0) return;
-  // ホールドを掴んでいるとき、または上昇が緩やかになった空中でも1回だけ方向転換可能
-  if (!climber.grabbedHold && climber.vy < -2.5) return;
+// === 5. ゲーム状態＆操作（方向キー＋スペース／iPad十字キー＋JUMP） ===
+let state = "rule"; // "rule" | "playing" | "paused" | "clear" | "gameover"
+let remainTime = 90.0; // 1:30（90秒）カウントダウン
+let lastTimestamp = performance.now();
+let tick = 0;
 
-  const isGold = climber.grabbedHold && climber.grabbedHold.type === "gold";
-  climber.grabbedHold = null;
-  climber.facingLeft = dir < 0;
+const cat = {
+  x: 240,
+  y: 230,
+  vx: 0,
+  vy: 0,
+  grabbedHold: null,
+  onGrass: true,
+  facingLeft: false,
+  stunTimer: 0
+};
 
-  // 黄金ホールドから飛ぶときは大ジャンプ！
-  climber.vx = dir * (isGold ? 4.4 : 3.5);
-  climber.vy = isGold ? -11.2 : -8.4;
+let cameraY = 0;
+let snowSpawnTimer = 0;
 
-  if (isGold) {
-    sfxGoldenGrab();
-    spawnSpark(climber.x, climber.y, "#fde047", 12);
-  } else {
-    sfxGrab();
-    spawnSpark(climber.x, climber.y, "#ffffff", 5);
+const input = { up: false, down: false, left: false, right: false };
+
+function doJumpOrGrab() {
+  if (state !== "playing") return;
+  if (cat.stunTimer > 0) return;
+
+  // 1. すでにホールドを掴んでいる or 草足場に立っている → ジャンプ！
+  if (cat.grabbedHold || cat.onGrass) {
+    cat.grabbedHold = null;
+    cat.onGrass = false;
+    cat.vy = -7.6;
+    if (input.left) cat.vx = -3.4;
+    else if (input.right) cat.vx = 3.4;
+    else cat.vx = 0;
+    sfxJump();
+    return;
   }
+
+  // 2. 空中にいるときにスペース/JUMPを押した → 近くのホールドを「ぎゅっと掴む」！
+  tryGrabNearestHold();
 }
 
-// キーボード操作（←/A で左、→/D で右）
+function tryGrabNearestHold() {
+  for (const h of holds) {
+    const dx = Math.abs(cat.x - h.x);
+    const dy = Math.abs((cat.y - 14) - h.y);
+    if (dx < 24 && dy < 24) {
+      cat.grabbedHold = h;
+      cat.x = h.x;
+      cat.y = h.y + 14;
+      cat.vx = 0;
+      cat.vy = 0;
+      sfxGrab();
+      return true;
+    }
+  }
+  return false;
+}
+
+// キーボード入力
 window.addEventListener("keydown", (e) => {
-  if (gameState !== "playing") {
+  if (state === "rule" || state === "clear" || state === "gameover") {
     if (e.key === "Enter" || e.code === "Space") {
       e.preventDefault();
-      ovBtn.click();
+      okBtn.click();
     }
     return;
   }
-  if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
-    jumpDirection(-1);
-  } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
-    jumpDirection(1);
+  if (e.key === "ArrowUp" || e.key === "KeyW") input.up = true;
+  if (e.key === "ArrowDown" || e.key === "KeyS") input.down = true;
+  if (e.key === "ArrowLeft" || e.key === "KeyA") { input.left = true; cat.facingLeft = true; }
+  if (e.key === "ArrowRight" || e.key === "KeyD") { input.right = true; cat.facingLeft = false; }
+  if (e.code === "Space") {
+    e.preventDefault();
+    doJumpOrGrab();
   }
 });
 
-// 下部ボタンのタッチ＆クリック
-const btnLeft = document.getElementById("btn-left");
-const btnRight = document.getElementById("btn-right");
-
-function bindPad(btn, dir) {
-  const trigger = (e) => {
-    e.preventDefault();
-    btn.classList.add("active");
-    jumpDirection(dir);
-  };
-  const release = (e) => {
-    e.preventDefault();
-    btn.classList.remove("active");
-  };
-  btn.addEventListener("touchstart", trigger, { passive: false });
-  btn.addEventListener("touchend", release, { passive: false });
-  btn.addEventListener("mousedown", trigger);
-  btn.addEventListener("mouseup", release);
-  btn.addEventListener("mouseleave", release);
-}
-bindPad(btnLeft, -1);
-bindPad(btnRight, 1);
-
-// キャンバス自体の左右半分タップでも直感的に操作可能
-canvas.addEventListener("touchstart", (e) => {
-  if (gameState !== "playing") return;
-  e.preventDefault();
-  const rect = canvas.getBoundingClientRect();
-  const touchX = e.touches[0].clientX - rect.left;
-  jumpDirection(touchX < rect.width / 2 ? -1 : 1);
-}, { passive: false });
-
-canvas.addEventListener("mousedown", (e) => {
-  if (gameState !== "playing") return;
-  const rect = canvas.getBoundingClientRect();
-  const clickX = e.clientX - rect.left;
-  jumpDirection(clickX < rect.width / 2 ? -1 : 1);
+window.addEventListener("keyup", (e) => {
+  if (e.key === "ArrowUp" || e.key === "KeyW") input.up = false;
+  if (e.key === "ArrowDown" || e.key === "KeyS") input.down = false;
+  if (e.key === "ArrowLeft" || e.key === "KeyA") input.left = false;
+  if (e.key === "ArrowRight" || e.key === "KeyD") input.right = false;
 });
 
-// スタート・リトライボタン
-ovBtn.addEventListener("click", () => {
+// iPad用タッチボタン紐付け
+function bindTouch(id, key) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const down = (e) => {
+    e.preventDefault();
+    input[key] = true;
+    if (key === "left") cat.facingLeft = true;
+    if (key === "right") cat.facingLeft = false;
+    el.classList.add("pressed");
+  };
+  const up = (e) => {
+    e.preventDefault();
+    input[key] = false;
+    el.classList.remove("pressed");
+  };
+  el.addEventListener("touchstart", down, { passive: false });
+  el.addEventListener("touchend", up, { passive: false });
+  el.addEventListener("mousedown", down);
+  el.addEventListener("mouseup", up);
+  el.addEventListener("mouseleave", up);
+}
+bindTouch("pad-up", "up");
+bindTouch("pad-down", "down");
+bindTouch("pad-left", "left");
+bindTouch("pad-right", "right");
+
+const padJump = document.getElementById("pad-jump");
+if (padJump) {
+  padJump.addEventListener("touchstart", (e) => { e.preventDefault(); padJump.classList.add("pressed"); doJumpOrGrab(); }, { passive: false });
+  padJump.addEventListener("touchend", (e) => { e.preventDefault(); padJump.classList.remove("pressed"); }, { passive: false });
+  padJump.addEventListener("mousedown", () => { padJump.classList.add("pressed"); doJumpOrGrab(); });
+  padJump.addEventListener("mouseup", () => { padJump.classList.remove("pressed"); });
+}
+
+// 一時停止ボタン
+pauseBtn.addEventListener("click", () => {
+  if (state === "playing") {
+    state = "paused";
+    pauseBtn.textContent = "▶";
+  } else if (state === "paused") {
+    state = "playing";
+    lastTimestamp = performance.now();
+    pauseBtn.textContent = "❚❚";
+  }
+});
+
+// OKボタン（ゲーム開始・リトライ）
+okBtn.addEventListener("click", () => {
   if (audioCtx.state === "suspended") audioCtx.resume();
-  generateCourse();
-
-  const firstHold = holds.at(0);
-  climber.x = firstHold.x;
-  climber.y = firstHold.y;
-  climber.vx = 0;
-  climber.vy = 0;
-  climber.grabbedHold = firstHold;
-  climber.stunTimer = 0;
-
-  cameraY = climber.y - 380;
-  elapsedTime = 0;
-  lastTime = performance.now();
-  gameState = "playing";
-  overlay.classList.add("hidden");
+  buildMountainCourse();
+  cat.x = 240;
+  cat.y = 230;
+  cat.vx = 0;
+  cat.vy = 0;
+  cat.grabbedHold = null;
+  cat.onGrass = true;
+  cat.stunTimer = 0;
+  remainTime = 90.0;
+  cameraY = 0;
+  state = "playing";
+  pauseBtn.textContent = "❚❚";
+  ruleModal.classList.add("hidden");
 });
 
-// === 6. メイン更新ロジック ===
+function formatClock(sec) {
+  const s = Math.max(0, Math.ceil(sec));
+  const min = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${min}:${rem < 10 ? "0" : ""}${rem}`;
+}
+
+// === 6. メイン物理＆更新ループ ===
 function update(dt) {
-  frameTick++;
-  if (gameState !== "playing") return;
+  tick++;
+  if (state !== "playing") return;
 
-  elapsedTime += dt / 60;
-  hudTime.textContent = elapsedTime.toFixed(1);
-
-  if (climber.stunTimer > 0) climber.stunTimer -= dt;
-
-  // 崩れる岩のタイマー更新
-  for (const h of holds) {
-    if (h.broken) continue;
-    if (h.crumbleTimer > 0) {
-      h.crumbleTimer -= dt;
-      if (h.crumbleTimer <= 0) {
-        h.broken = true;
-        sfxCrumble();
-        spawnSpark(h.x, h.y, "#94a3b8", 8);
-        if (climber.grabbedHold === h) {
-          climber.grabbedHold = null;
-        }
-      }
-    }
-  }
-
-  // クライマー移動＆ホールド掴み判定
-  if (climber.grabbedHold) {
-    climber.x = climber.grabbedHold.x;
-    climber.y = climber.grabbedHold.y;
-    climber.vx = 0;
-    climber.vy = 0;
-  } else {
-    climber.vy += 0.36 * dt; // 重力
-    climber.x += climber.vx * dt;
-    climber.y += climber.vy * dt;
-
-    // 左右の岩壁での跳ね返り
-    if (climber.x < 24) {
-      climber.x = 24;
-      climber.vx = Math.abs(climber.vx) * 0.6;
-    } else if (climber.x > canvas.width - 24) {
-      climber.x = canvas.width - 24;
-      climber.vx = -Math.abs(climber.vx) * 0.6;
-    }
-
-    // 落下中（vy >= 0）または頂点付近で近くのホールドを自動で掴む
-    if (climber.vy >= -1.2 && climber.stunTimer <= 0) {
-      for (const h of holds) {
-        if (h.broken) continue;
-        const dx = Math.abs(climber.x - h.x);
-        const dy = Math.abs(climber.y - h.y);
-        if (dx < 26 && dy < 22) {
-          climber.grabbedHold = h;
-          climber.x = h.x;
-          climber.y = h.y;
-          climber.vx = 0;
-          climber.vy = 0;
-
-          if (h.type === "crumble" && h.crumbleTimer === 0) {
-            h.crumbleTimer = 65; // 約1.1秒で崩れる
-          }
-          break;
-        }
-      }
-    }
-  }
-
-  // お邪魔鳥の移動＆接触判定
-  for (const b of birds) {
-    b.x += b.vx * dt;
-    if (b.x < 16 || b.x > canvas.width - 36) b.vx *= -1;
-    if (b.stunCooldown > 0) b.stunCooldown -= dt;
-
-    if (b.stunCooldown <= 0 && climber.stunTimer <= 0) {
-      const dx = Math.abs(climber.x - (b.x + 12));
-      const dy = Math.abs(climber.y - (b.y + 8));
-      if (dx < 20 && dy < 18) {
-        b.stunCooldown = 60;
-        climber.grabbedHold = null;
-        climber.stunTimer = 28;
-        climber.vy = 2.5; // 少し下に滑落
-        sfxHitBird();
-        spawnSpark(climber.x, climber.y, "#ef4444", 10);
-      }
-    }
-  }
-
-  // 現在の標高（0〜500m）を計算
-  const meters = Math.max(0, Math.min(GOAL_METERS, Math.floor((440 - climber.y) / PIXELS_PER_METER)));
-  hudHeight.textContent = meters;
-
-  // カメラの上昇（クライマーを追従＋最低限の自動スクロール）
-  const targetCamY = climber.y - 310;
-  if (targetCamY < cameraY) {
-    cameraY += (targetCamY - cameraY) * 0.14;
-  }
-  // 一定標高を超えると下から吹雪がゆっくり迫ってくる
-  if (meters > 30) {
-    cameraY -= (0.45 + (meters / GOAL_METERS) * 0.75) * dt;
-  }
-
-  // 画面下に落ちたらゲームオーバー
-  if (climber.y > cameraY + canvas.height + 24) {
-    sfxHitBird();
-    gameState = "gameover";
-    ovTitle.innerHTML = "滑落！";
-    ovDesc.textContent = `到達標高: ${meters}m / 500m`;
-    ovBtn.textContent = "もう一度登る";
-    overlay.classList.remove("hidden");
+  remainTime -= dt / 60;
+  hudTimer.textContent = formatClock(remainTime);
+  if (remainTime <= 0) {
+    state = "gameover";
+    modalMainTitle.textContent = "タイムアップ！";
+    ruleModal.classList.remove("hidden");
     return;
   }
 
-  // 山頂ゴール（500m到達）
-  if (climber.y <= GOAL_Y) {
-    sfxGoal();
-    gameState = "clear";
-    let recordMsg = `クリアタイム: ${elapsedTime.toFixed(1)} 秒`;
-    if (bestTime === null || elapsedTime < bestTime) {
-      bestTime = elapsedTime;
-      localStorage.setItem(BEST_KEY, bestTime.toFixed(1));
-      hudBest.textContent = `${bestTime.toFixed(1)}s`;
-      recordMsg += "\n🎉 最速記録更新！";
+  if (cat.stunTimer > 0) cat.stunTimer -= dt;
+
+  // 青いホールドの左右移動
+  for (const h of holds) {
+    if (h.type === "blue") {
+      h.x = h.baseX + Math.sin(tick * 0.035 + h.phase) * h.moveRange;
     }
-    ovTitle.innerHTML = "登頂成功！";
-    ovDesc.innerText = recordMsg;
-    ovBtn.textContent = "もう一度挑戦";
-    overlay.classList.remove("hidden");
   }
 
-  // パーティクル更新
-  for (let i = particles.length - 1; i >= 0; i--) {
-    const pt = particles.at(i);
-    pt.x += pt.vx * dt;
-    pt.y += pt.vy * dt;
-    pt.life -= dt;
-    if (pt.life <= 0) particles.splice(i, 1);
+  // 状態ごとの移動処理
+  if (cat.grabbedHold) {
+    // ぎゅっと掴んでいる状態：ホールドと一緒に動き、上下左右で体を少し傾ける
+    cat.x = cat.grabbedHold.x + (input.right ? 4 : input.left ? -4 : 0);
+    cat.y = cat.grabbedHold.y + 14 + (input.down ? 4 : input.up ? -4 : 0);
+    cat.vx = 0;
+    cat.vy = 0;
+  } else if (cat.onGrass) {
+    // 草足場の上を歩いている状態
+    const walkSpd = 2.6;
+    if (input.left) cat.x -= walkSpd * dt;
+    if (input.right) cat.x += walkSpd * dt;
+    if (input.up) cat.y -= walkSpd * 0.8 * dt;
+    if (input.down) cat.y += walkSpd * 0.8 * dt;
+
+    // 今の草足場から踏み外したかチェック
+    const standing = grassLedges.find(g =>
+      cat.x >= g.x + 6 && cat.x <= g.x + g.w - 6 &&
+      cat.y >= g.y + 4 && cat.y <= g.y + g.h - 4
+    );
+    if (!standing) {
+      cat.onGrass = false;
+      cat.vy = 0;
+    }
+  } else {
+    // ジャンプ・落下中の空中移動
+    if (input.left) cat.vx = Math.max(-3.6, cat.vx - 0.25 * dt);
+    if (input.right) cat.vx = Math.min(3.6, cat.vx + 0.25 * dt);
+
+    cat.vy += 0.34 * dt; // 重力
+    if (cat.vy > 7.5) cat.vy = 7.5;
+
+    cat.x += cat.vx * dt;
+    cat.y += cat.vy * dt;
+
+    cat.x = Math.max(28, Math.min(canvas.width - 28, cat.x));
+
+    // 下降中（vy >= 0）にホールドや草足場に重なったら自動で「ぎゅっと掴む / 着地する」
+    if (cat.vy >= 0 && cat.stunTimer <= 0) {
+      if (tryGrabNearestHold()) {
+        // ホールドを掴んだ
+      } else {
+        for (const g of grassLedges) {
+          if (
+            cat.x >= g.x + 6 && cat.x <= g.x + g.w - 6 &&
+            cat.y >= g.y + 6 && cat.y <= g.y + g.h - 6
+          ) {
+            cat.onGrass = true;
+            cat.vx = 0;
+            cat.vy = 0;
+            sfxGrab();
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  // 海面（スタート下）まで落ちたらスタート地点に復帰
+  if (cat.y > 265) {
+    cat.x = 240;
+    cat.y = 230;
+    cat.vx = 0;
+    cat.vy = 0;
+    cat.grabbedHold = null;
+    cat.onGrass = true;
+  }
+
+  // 上から転がってくる雪玉の生成と移動（2枚目・3枚目再現）
+  snowSpawnTimer -= dt;
+  if (snowSpawnTimer <= 0) {
+    snowSpawnTimer = 55 + Math.random() * 45;
+    snowballs.push({
+      x: 50 + Math.random() * 380,
+      y: cameraY - 25,
+      vy: 2.6 + Math.random() * 1.4,
+      r: 13
+    });
+  }
+
+  for (let i = snowballs.length - 1; i >= 0; i--) {
+    const sb = snowballs.at(i);
+    sb.y += sb.vy * dt;
+
+    // 白い雪煙の軌跡を残す
+    if (tick % 3 === 0) {
+      snowTrails.push({
+        x: sb.x + (Math.random() - 0.5) * 14,
+        y: sb.y - 6,
+        alpha: 0.85
+      });
+    }
+
+    // 三毛猫との当たり判定
+    if (cat.stunTimer <= 0) {
+      const dist = Math.hypot(cat.x - sb.x, (cat.y - 12) - sb.y);
+      if (dist < sb.r + 10) {
+        cat.grabbedHold = null;
+        cat.onGrass = false;
+        cat.stunTimer = 32;
+        cat.vy = 2.8;
+        sfxSnowHit();
+      }
+    }
+
+    if (sb.y > cameraY + canvas.height + 40) {
+      snowballs.splice(i, 1);
+    }
+  }
+
+  for (let i = snowTrails.length - 1; i >= 0; i--) {
+    const tr = snowTrails.at(i);
+    tr.alpha -= 0.025 * dt;
+    if (tr.alpha <= 0) snowTrails.splice(i, 1);
+  }
+
+  // カメラ追従（三毛猫を画面中央やや下に保つ）
+  const targetCamY = Math.min(0, cat.y - 190);
+  cameraY += (targetCamY - cameraY) * 0.12;
+
+  // 標高更新（0m 〜 86m）
+  const currentMeters = Math.max(0, Math.min(GOAL_METERS, Math.floor((START_Y - cat.y) / PX_PER_METER)));
+  hudHeight.textContent = `${currentMeters} m / ${GOAL_METERS} m`;
+
+  // 86m頂上ゴール到達！
+  if (currentMeters >= GOAL_METERS && cat.onGrass) {
+    sfxClear();
+    state = "clear";
+    const clearSec = (90 - remainTime).toFixed(1);
+    modalMainTitle.textContent = `登頂成功！（タイム: ${clearSec}秒）`;
+    okBtn.textContent = "もう一度登る";
+    ruleModal.classList.remove("hidden");
   }
 }
 
-// === 7. 和風ピクセル描画 ===
+// === 7. レトロピクセル岩壁・草足場・宝石ホールド描画 ===
 function draw() {
-  // 標高に応じて空の色が夕方〜星空・朝焼けへ変化
-  const progress = Math.max(0, Math.min(1, -cameraY / (GOAL_METERS * PIXELS_PER_METER)));
-  if (progress < 0.4) {
-    ctx.fillStyle = "#38bdf8"; // 爽やかな青空
-  } else if (progress < 0.75) {
-    ctx.fillStyle = "#f97316"; // 夕焼け空
-  } else {
-    ctx.fillStyle = "#1e1b4b"; // 山頂の夜空
-  }
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  // 遠くの富士山シルエット
-  ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
-  ctx.beginPath();
-  ctx.moveTo(40, 540);
-  ctx.lineTo(180, 320);
-  ctx.lineTo(320, 540);
-  ctx.fill();
-
   ctx.save();
   ctx.translate(0, -Math.round(cameraY));
 
-  // 中央の切り立った岩壁（ピクセル縦縞テクスチャ）
-  const wallTop = Math.floor(cameraY) - 40;
-  const wallHeight = canvas.height + 80;
-  ctx.fillStyle = "#475569";
-  ctx.fillRect(28, wallTop, canvas.width - 56, wallHeight);
+  // 1. 茶色い切り立った岩壁背景（縦の岩肌テクスチャ再現）
+  const topY = Math.floor(cameraY) - 40;
+  const viewH = canvas.height + 80;
+  ctx.fillStyle = "#8c6d53";
+  ctx.fillRect(0, topY, canvas.width, viewH);
 
-  ctx.fillStyle = "#334155";
-  for (let wx = 44; wx < canvas.width - 44; wx += 36) {
-    ctx.fillRect(wx, wallTop, 10, wallHeight);
+  // 岩肌の縦筋と陰影
+  for (let rx = 0; rx < canvas.width; rx += 16) {
+    ctx.fillStyle = (rx / 16) % 2 === 0 ? "#7a5c43" : "#9c7c61";
+    ctx.fillRect(rx, topY, 8, viewH);
+    ctx.fillStyle = "#5c432e";
+    ctx.fillRect(rx + 6, topY, 2, viewH);
   }
 
-  // 山頂の鳥居（ゴール地点 GOAL_Y）
-  const toriiY = GOAL_Y - 56;
-  ctx.fillStyle = "#dc2626"; // 朱色の柱
-  ctx.fillRect(130, toriiY + 12, 12, 52);
-  ctx.fillRect(218, toriiY + 12, 12, 52);
-  ctx.fillRect(112, toriiY, 136, 10); // 笠木
-  ctx.fillRect(122, toriiY + 18, 116, 7); // 貫
-  ctx.fillStyle = "#1e293b";
-  ctx.fillRect(108, toriiY - 4, 144, 5); // 黒い屋根
+  // 2. 下部の青い海（2枚目再現）
+  ctx.fillStyle = "#467599";
+  ctx.fillRect(0, 235, canvas.width, 120);
+  ctx.fillStyle = "#7ea8be";
+  for (let wy = 242; wy < 340; wy += 12) {
+    for (let wx = (wy % 24 === 0 ? 8 : 20); wx < canvas.width; wx += 32) {
+      ctx.fillRect(wx, wy, 10, 3);
+    }
+  }
 
-  // ホールド（岩）の描画
+  // 3. 草の生えた休憩足場（2枚目・3枚目再現）
+  for (const g of grassLedges) {
+    // 崖の側面（茶色い岩の厚み）
+    ctx.fillStyle = "#5c432e";
+    ctx.fillRect(g.x, g.y + g.h - 10, g.w, 14);
+    ctx.fillStyle = "#a38264";
+    for (let sx = g.x + 4; sx < g.x + g.w - 4; sx += 8) {
+      ctx.fillRect(sx, g.y + g.h - 8, 4, 10);
+    }
+    // 緑の芝生上面
+    ctx.fillStyle = "#6a994e";
+    ctx.fillRect(g.x, g.y, g.w, g.h - 10);
+    ctx.fillStyle = "#a7c957";
+    for (let gx = g.x + 4; gx < g.x + g.w - 6; gx += 10) {
+      for (let gy = g.y + 4; gy < g.y + g.h - 14; gy += 10) {
+        ctx.fillRect(gx, gy, 3, 4);
+      }
+    }
+  }
+
+  // 頂上のゴールフラッグ（86m地点）
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(238, GOAL_Y - 38, 3, 36);
+  ctx.fillStyle = "#dc2626";
+  ctx.fillRect(241, GOAL_Y - 36, 22, 14);
+
+  // 4. 壁の宝石ホールド（ピンク＆青）
   for (const h of holds) {
-    if (h.broken) continue;
     if (h.y < cameraY - 30 || h.y > cameraY + canvas.height + 30) continue;
+    const hx = Math.round(h.x);
+    const hy = Math.round(h.y);
 
-    let shakeX = 0;
-    if (h.crumbleTimer > 0) {
-      shakeX = (Math.random() - 0.5) * 4;
-    }
+    // 影
+    ctx.fillStyle = "#3b2818";
+    ctx.fillRect(hx - 6, hy - 5, 12, 11);
 
-    if (h.type === "gold") {
-      ctx.fillStyle = "#facc15";
-      ctx.fillRect(Math.round(h.x - 16), Math.round(h.y - 8), 32, 14);
-      ctx.fillStyle = "#fef08a";
-      ctx.fillRect(Math.round(h.x - 12), Math.round(h.y - 6), 24, 4);
-    } else if (h.type === "crumble") {
-      ctx.fillStyle = "#cbd5e1";
-      ctx.fillRect(Math.round(h.x - 15 + shakeX), Math.round(h.y - 7), 30, 12);
-      ctx.fillStyle = "#64748b";
-      ctx.fillRect(Math.round(h.x - 4 + shakeX), Math.round(h.y - 5), 3, 8);
+    if (h.type === "blue") {
+      ctx.fillStyle = "#2563eb";
+      ctx.fillRect(hx - 6, hy - 6, 12, 9);
+      ctx.fillStyle = "#60a5fa";
+      ctx.fillRect(hx - 4, hy - 5, 8, 5);
     } else {
-      ctx.fillStyle = "#94a3b8";
-      ctx.fillRect(Math.round(h.x - 15), Math.round(h.y - 7), 30, 12);
-      ctx.fillStyle = "#e2e8f0";
-      ctx.fillRect(Math.round(h.x - 12), Math.round(h.y - 6), 24, 4);
+      ctx.fillStyle = "#be185d";
+      ctx.fillRect(hx - 6, hy - 6, 12, 9);
+      ctx.fillStyle = "#f472b6";
+      ctx.fillRect(hx - 4, hy - 5, 8, 5);
     }
+    // 中央のキラッとしたハイライト
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(hx - 2, hy - 3, 3, 3);
   }
 
-  // お邪魔鳥の描画
-  const birdSprite = Math.floor(frameTick / 10) % 2 === 0 ? BIRD_A : BIRD_B;
-  for (const b of birds) {
-    if (b.y < cameraY - 30 || b.y > cameraY + canvas.height + 30) continue;
-    drawPixels(birdSprite, BIRD_PALETTE, b.x, b.y, 2, b.vx < 0);
+  // 5. 雪玉の白い軌跡＆転がる雪玉
+  for (const tr of snowTrails) {
+    ctx.fillStyle = `rgba(255, 255, 255, ${tr.alpha})`;
+    ctx.fillRect(Math.round(tr.x), Math.round(tr.y), 3, 3);
   }
 
-  // 猫クライマーの描画
-  const sprite = climber.grabbedHold ? CLIMBER_GRAB : CLIMBER_JUMP;
-  drawPixels(sprite, CLIMBER_PALETTE, climber.x - 14, climber.y - 16, 2, climber.facingLeft);
-// パーティクル描画
-for (const pt of particles) {
-ctx.fillStyle = pt.color;
-ctx.fillRect(Math.round(pt.x), Math.round(pt.y), 3, 3);
+  for (const sb of snowballs) {
+    const sx = Math.round(sb.x);
+    const sy = Math.round(sb.y);
+    ctx.fillStyle = "#bae6fd";
+    ctx.beginPath();
+    ctx.arc(sx, sy, sb.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(sx - 2, sy - 2, sb.r - 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 6. 三毛猫クライマー（点滅無敵対応）
+  if (cat.stunTimer <= 0 || Math.floor(tick / 3) % 2 === 0) {
+    let sprite = CAT_STAND;
+    if (cat.grabbedHold) sprite = CAT_CLIMB;
+    else if (!cat.onGrass) sprite = CAT_JUMP;
+
+    drawGridToCtx(ctx, sprite, CALICO_PALETTE, cat.x - 16, cat.y - 32, 2, cat.facingLeft);
+  }
+
+  ctx.restore();
 }
-ctx.restore();
-// 画面下部の吹雪エフェクト
-const grad = ctx.createLinearGradient(0, canvas.height - 45, 0, canvas.height);
-grad.addColorStop(0, "rgba(255, 255, 255, 0)");
-grad.addColorStop(1, "rgba(224, 242, 254, 0.55)");
-ctx.fillStyle = grad;
-ctx.fillRect(0, canvas.height - 45, canvas.width, 45);
-}
+
 function loop(now) {
-const dt = Math.min(2.5, (now - lastTime) / 16.67);
-lastTime = now;
-update(dt);
-draw();
-requestAnimationFrame(loop);
+  const dt = Math.min(2.5, (now - lastTimestamp) / 16.67);
+  lastTimestamp = now;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
 }
-generateCourse();
+
+buildMountainCourse();
 requestAnimationFrame(loop);

@@ -3,36 +3,64 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Mountain Climbing</title>
+  <title>クライミング</title>
   <link rel="stylesheet" href="climbing.css">
 </head>
 <body>
 
   <div class="climb-wrapper">
-    <!-- 上部ステータスバー -->
-    <div class="top-hud">
-      <div class="hud-item">標高: <span id="hud-height">0</span>m / 500m</div>
-      <div class="hud-item">TIME: <span id="hud-time">0.0</span>s</div>
-      <div class="hud-item best">BEST: <span id="hud-best">--</span></div>
-    </div>
-
-    <!-- メインゲームキャンバス（縦画面スクロールクライミング） -->
+    <!-- メインピクセルキャンバス（16:10 レトロ画面） -->
     <div class="stage-frame">
-      <canvas id="climb-canvas" width="360" height="540"></canvas>
+      <canvas id="climb-canvas" width="480" height="320"></canvas>
 
-      <!-- スタート・クリア・落下オーバーレイ -->
-      <div id="climb-overlay" class="climb-overlay">
-        <div class="badge-jp">頂上決戦</div>
-        <h1 id="ov-title">MOUNTAIN<br>CLIMBING</h1>
-        <p id="ov-desc">左右の岩を飛び移って<br>500mの山頂を目指そう！</p>
-        <button id="ov-btn" class="jp-btn">登り始める！</button>
+      <!-- 左上の一時停止ボタン -->
+      <button id="pause-btn" class="pause-circle-btn" title="一時停止">❚❚</button>
+
+      <!-- 上部ステータス（残り時間・標高） -->
+      <div class="top-overlay-hud">
+        <div id="hud-timer" class="hud-clock">1:30</div>
+        <div id="hud-height" class="hud-alt">0 m / 86 m</div>
+      </div>
+
+      <!-- 1枚目再現：木の板風ルール説明モーダル -->
+      <div id="rule-modal" class="wood-modal">
+        <h1 id="modal-main-title" class="wood-title">クライミング</h1>
+        <div class="wood-panels">
+          <div class="wood-card">
+            <h2>ルール</h2>
+            <p>障害物を避けながら、できるだけ早く頂上を目指そう</p>
+          </div>
+          <div class="wood-card">
+            <canvas id="icon-move-canvas" width="64" height="64"></canvas>
+            <div class="arrow-row">⬆ ⬇ ⬅ ➡</div>
+            <p>方向キーで移動</p>
+          </div>
+          <div class="wood-card">
+            <canvas id="icon-jump-canvas" width="64" height="64"></canvas>
+            <div class="space-icon">◎</div>
+            <p>スペースキーでジャンプ</p>
+          </div>
+        </div>
+        <div class="wood-footer">
+          <canvas id="icon-face-canvas" width="32" height="32"></canvas>
+          <button id="ok-btn" class="wood-ok-btn">OK</button>
+        </div>
       </div>
     </div>
 
-    <!-- iPad・PC共通の左右ジャンプ操作パネル -->
-    <div class="control-pad">
-      <button id="btn-left" class="pad-btn left-btn">↖ 左へ飛ぶ</button>
-      <button id="btn-right" class="pad-btn right-btn">右へ飛ぶ ↗</button>
+    <!-- iPad用タッチコントローラー（十字キー＋ジャンプ） -->
+    <div class="touch-pad">
+      <div class="dpad-cross">
+        <button id="pad-up" class="d-btn up">▲</button>
+        <div class="dpad-mid">
+          <button id="pad-left" class="d-btn left">◀</button>
+          <button id="pad-right" class="d-btn right">▶</button>
+        </div>
+        <button id="pad-down" class="d-btn down">▼</button>
+      </div>
+      <div class="jump-area">
+        <button id="pad-jump" class="j-btn">JUMP<br><span>(ぎゅっと掴む)</span></button>
+      </div>
     </div>
   </div>
 

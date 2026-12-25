@@ -8,9 +8,9 @@
 }
 
 body {
-  background-color: #161b2e;
+  background-color: #18181b;
   color: #ffffff;
-  font-family: "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif;
+  font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
   height: 100vh;
   display: flex;
   justify-content: center;
@@ -20,54 +20,28 @@ body {
 
 .climb-wrapper {
   width: 100%;
-  max-width: 440px;
+  max-width: 780px;
   height: 100%;
-  max-height: 760px;
+  max-height: 740px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 12px 12px;
+  padding: 8px 12px 10px;
   gap: 8px;
 }
 
-/* 上部ステータスバー（和風藍色×金枠） */
-.top-hud {
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background: #1f2b4d;
-  border: 2px solid #eab308;
-  border-radius: 8px;
-  padding: 6px 12px;
-  font-size: 0.9rem;
-  font-weight: bold;
-}
-
-.hud-item span {
-  color: #fde047;
-  font-size: 1.05rem;
-}
-
-.hud-item.best span {
-  color: #67e8f9;
-}
-
-/* メインゲーム画面 */
+/* メインキャンバス枠（16:10 レトロ比率） */
 .stage-frame {
   position: relative;
   width: 100%;
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  background: #28385e;
-  border: 3px solid #ffffff;
-  border-radius: 10px;
+  aspect-ratio: 3 / 2;
+  max-height: calc(100vh - 155px);
+  background: #4e3b2c;
+  border: 3px solid #27272a;
+  border-radius: 6px;
   overflow: hidden;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
 }
 
 #climb-canvas {
@@ -78,101 +52,225 @@ body {
   image-rendering: crisp-edges;
 }
 
-/* スタート・クリア画面オーバーレイ */
-.climb-overlay {
+/* 左上の一時停止丸ボタン */
+.pause-circle-btn {
   position: absolute;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.85);
+  top: 12px;
+  left: 14px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #2b1d12;
+  color: #ffffff;
+  border: 2px solid #d4a359;
+  font-size: 0.75rem;
+  font-weight: bold;
+  cursor: pointer;
+  z-index: 8;
   display: flex;
-  flex-direction: column;
   justify-content: center;
   align-items: center;
-  text-align: center;
-  padding: 20px;
-  z-index: 10;
 }
 
-.climb-overlay.hidden {
+/* 上部中央の残り時間＆右上の標高（2枚目・3枚目再現） */
+.top-overlay-hud {
+  position: absolute;
+  top: 12px;
+  left: 0;
+  right: 16px;
+  pointer-events: none;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 7;
+}
+
+.hud-clock {
+  font-family: "Courier New", monospace;
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: #ffffff;
+  text-shadow: 2px 2px 0 #1f140c;
+}
+
+.hud-alt {
+  position: absolute;
+  right: 0;
+  font-family: "Courier New", monospace;
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: #ffffff;
+  text-shadow: 2px 2px 0 #1f140c;
+}
+
+/* 1枚目再現：木の板風ルール説明モーダル */
+.wood-modal {
+  position: absolute;
+  inset: 14px 24px;
+  background: #4a250c;
+  border: 4px solid #d49b4b;
+  box-shadow: inset 0 0 0 3px #2e1505, 0 10px 25px rgba(0, 0, 0, 0.75);
+  border-radius: 4px;
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 20;
+}
+
+.wood-modal.hidden {
   display: none;
 }
 
-.badge-jp {
-  background: #dc2626;
-  color: #ffffff;
-  border: 2px solid #fde047;
-  border-radius: 999px;
-  padding: 3px 16px;
-  font-size: 0.8rem;
-  font-weight: bold;
-  letter-spacing: 2px;
-  margin-bottom: 10px;
-}
-
-#ov-title {
-  font-size: 2rem;
+.wood-title {
+  font-size: 1.55rem;
   font-weight: 900;
-  color: #fde047;
-  text-shadow: 3px 3px 0 #b91c1c;
-  line-height: 1.15;
-  margin-bottom: 14px;
-  letter-spacing: 1px;
+  color: #f5ebd6;
+  letter-spacing: 3px;
+  text-shadow: 2px 2px 0 #261103;
 }
 
-#ov-desc {
-  font-size: 0.95rem;
-  line-height: 1.6;
-  color: #e2e8f0;
-  margin-bottom: 24px;
-}
-
-.jp-btn {
-  background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
-  color: #ffffff;
-  border: 3px solid #fde047;
-  border-radius: 999px;
-  padding: 12px 34px;
-  font-size: 1.15rem;
-  font-weight: bold;
-  cursor: pointer;
-  box-shadow: 0 4px 0 #7f1d1d;
-}
-
-.jp-btn:active {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 #7f1d1d;
-}
-
-/* 下部：左右ジャンプ操作ボタン */
-.control-pad {
+.wood-panels {
   width: 100%;
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 12px;
+  margin: 10px 0;
+}
+
+.wood-card {
+  background: #2b1304;
+  border: 2px solid #3d1d08;
+  border-radius: 4px;
+  padding: 10px 8px;
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+}
+
+.wood-card h2 {
+  font-size: 1.05rem;
+  color: #f5ebd6;
+  margin-bottom: 4px;
+}
+
+.wood-card p {
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #e8d8b9;
+  font-weight: bold;
+}
+
+.wood-card canvas {
+  width: 48px;
+  height: 48px;
+  image-rendering: pixelated;
+}
+
+.arrow-row {
+  font-size: 1rem;
+  color: #ffffff;
+  letter-spacing: 2px;
+}
+
+.space-icon {
+  font-size: 1.15rem;
+  color: #ffffff;
+}
+
+.wood-footer {
+  display: flex;
+  align-items: center;
   gap: 12px;
 }
 
-.pad-btn {
-  flex: 1;
-  height: 62px;
-  border-radius: 12px;
+#icon-face-canvas {
+  width: 30px;
+  height: 30px;
+  image-rendering: pixelated;
+}
+
+.wood-ok-btn {
+  background: #2b1304;
+  color: #f5ebd6;
+  border: 2px solid #8c5828;
+  border-radius: 4px;
+  padding: 7px 64px;
+  font-size: 1.05rem;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.wood-ok-btn:hover,
+.wood-ok-btn:active {
+  background: #3d1d08;
+  border-color: #f5ebd6;
+}
+
+/* iPad用タッチコントローラー（十字キー＋ジャンプ） */
+.touch-pad {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 18px;
+}
+
+.dpad-cross {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.dpad-mid {
+  display: flex;
+  gap: 38px;
+}
+
+.d-btn {
+  width: 46px;
+  height: 42px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  border-radius: 8px;
   font-size: 1.1rem;
   font-weight: bold;
-  color: #ffffff;
   cursor: pointer;
-  border: 3px solid rgba(255, 255, 255, 0.5);
-  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.4);
-  transition: transform 0.06s;
 }
 
-.left-btn {
-  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+.d-btn:active,
+.d-btn.pressed {
+  background: rgba(212, 155, 75, 0.55);
+  border-color: #f5ebd6;
 }
 
-.right-btn {
-  background: linear-gradient(180deg, #ea580c 0%, #c2410c 100%);
+.j-btn {
+  width: 118px;
+  height: 82px;
+  background: rgba(220, 38, 38, 0.35);
+  color: #ffffff;
+  border: 3px solid #f87171;
+  border-radius: 16px;
+  font-size: 1.15rem;
+  font-weight: bold;
+  cursor: pointer;
+  line-height: 1.2;
 }
 
-.pad-btn:active,
-.pad-btn.active {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
-  filter: brightness(1.15);
+.j-btn span {
+  font-size: 0.72rem;
+  color: #fecaca;
+}
+
+.j-btn:active,
+.j-btn.pressed {
+  background: rgba(220, 38, 38, 0.65);
+  transform: scale(0.96);
 }
